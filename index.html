@@ -1,0 +1,2500 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3b82f6">
+<title>Minhas Tarefas</title>
+<style>
+  :root {
+    --bg: #f0f7ff;
+    --surface: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --accent: #22c55e;
+    --danger: #ef4444;
+    --border: #dbeafe;
+    --radius: 14px;
+    --habit-done-bg: #ecfdf5;
+    --habit-done-border: #86efac;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --primary: #60a5fa;
+    --primary-hover: #3b82f6;
+    --accent: #4ade80;
+    --danger: #f87171;
+    --border: #334155;
+    --habit-done-bg: #14332a;
+    --habit-done-border: #166534;
+  }
+  [data-theme="dark"] .notice { background: #450a0a; color: #fecaca; }
+
+  header.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .gear {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px;
+    border-radius: 12px;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    transition: color .2s;
+  }
+  .gear:hover { color: var(--primary); }
+  .gear svg { width: 22px; height: 22px; }
+
+  dialog.settings {
+    border: none;
+    border-radius: var(--radius);
+    padding: 24px;
+    background: var(--surface);
+    color: var(--text);
+    width: min(360px, calc(100% - 32px));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+  }
+  dialog.settings::backdrop { background: rgba(15, 23, 42, .4); }
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+  }
+  .setting-row input { width: 20px; height: 20px; accent-color: var(--primary); cursor: pointer; }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  }
+
+  .container { max-width: 560px; margin: 0 auto; padding: 32px 0; }
+  header h1 { margin: 0 0 4px; font-size: 1.8rem; }
+  header p { margin: 0 0 20px; color: var(--muted); }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    margin-bottom: 20px;
+  }
+  .tabs button {
+    flex: 1;
+    background: none;
+    color: var(--muted);
+    padding: 10px 6px;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: background .2s, color .2s;
+  }
+  .tabs button.active { background: var(--primary); color: #fff; }
+  .tabs button:disabled { opacity: .5; cursor: default; }
+
+  /* Celular: menu fixo na parte de baixo, ao alcance do polegar */
+  @media (max-width: 640px) {
+    .tabs {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      margin: 0;
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, .08);
+    }
+    .tabs button { padding: 10px 2px; font-size: .8rem; }
+    .container { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  }
+
+  button { font: inherit; cursor: pointer; border: none; }
+
+  input[type="text"], .field {
+    font: inherit;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input[type="text"] { flex: 1; min-width: 0; }
+  input[type="text"]:focus, .field:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .2);
+  }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+    padding: 0 22px;
+    border-radius: var(--radius);
+    font-weight: 600;
+    transition: background .2s, transform .1s;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:active { transform: scale(.97); }
+
+  .notice {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: .9rem;
+  }
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: .9rem;
+  }
+
+  .filters { display: flex; gap: 4px; }
+  .filters button {
+    background: none;
+    color: var(--muted);
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .filters button.active {
+    background: var(--surface);
+    color: var(--primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+  }
+
+  .routine-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .days label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: .9rem;
+    cursor: pointer;
+  }
+  .days input { accent-color: var(--primary); }
+
+  .progress-card { margin-bottom: 16px; }
+  .progress-card h2 { margin: 0 0 4px; font-size: 1.1rem; }
+  .progress-text { margin: 0 0 8px; color: var(--muted); font-size: .9rem; }
+  .progress {
+    height: 8px;
+    background: var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width .3s;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  li.item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    animation: fadeIn .25s ease;
+    transition: opacity .2s, transform .2s;
+  }
+  li.item.removing { opacity: 0; transform: translateX(12px); }
+
+  .check {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    background: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    transition: background .2s, border-color .2s;
+  }
+  .check svg { width: 14px; height: 14px; color: #fff; opacity: 0; transition: opacity .2s; }
+  li.done .check { background: var(--accent); border-color: var(--accent); }
+  li.done .check svg { opacity: 1; }
+
+  .body { flex: 1; min-width: 0; }
+  .title { word-break: break-word; cursor: text; }
+  li.done .title { text-decoration: line-through; color: var(--muted); }
+  .meta { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+
+  .title-input {
+    width: 100%;
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    outline: none;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .icon-btn {
+    background: none;
+    color: var(--muted);
+    padding: 6px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    transition: color .2s, background .2s;
+  }
+  .icon-btn:hover { color: var(--primary); background: var(--bg); }
+  .icon-btn.del:hover { color: var(--danger); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  details.upcoming { margin-top: 24px; }
+  details.upcoming > summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 10px 0;
+    list-style: none;
+  }
+  details.upcoming > summary::-webkit-details-marker { display: none; }
+  details.upcoming > summary::before { content: "▸ "; }
+  details.upcoming[open] > summary::before { content: "▾ "; }
+  .day-group { margin-top: 16px; }
+  .day-group h3 {
+    font-size: .95rem;
+    margin: 0 0 8px;
+    color: var(--muted);
+    text-transform: capitalize;
+  }
+  li.item.future { opacity: .6; }
+  li.item.future:hover, li.item.future:focus-within { opacity: 1; }
+
+  .habit-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: fadeIn .25s ease;
+    transition: opacity .2s, transform .2s;
+  }
+  .habit-card {
+    transition: opacity .2s, transform .2s, background .3s, border-color .3s;
+  }
+  .habit-card.week-done {
+    background: var(--habit-done-bg);
+    border-color: var(--habit-done-border);
+  }
+  .habit-card.removing { opacity: 0; transform: translateX(12px); }
+  .habit-head { display: flex; align-items: center; gap: 10px; }
+  .habit-icon { font-size: 1.6rem; line-height: 1; }
+  .habit-streak { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+  .day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: .75rem;
+    color: var(--muted);
+  }
+  .day button {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    color: #fff;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    transition: transform .1s, background .2s, border-color .2s;
+  }
+  .day button:not(:disabled):active { transform: scale(.92); }
+  .day button svg { width: 16px; height: 16px; }
+  .day.today span { color: var(--primary); font-weight: 700; }
+  .day.today button { border-color: var(--primary); }
+  .day.done button { background: var(--accent); border-color: var(--accent); }
+  .day.fail button { background: var(--danger); border-color: var(--danger); }
+  .day.na button { opacity: .3; }
+  .day.future button { opacity: .4; cursor: not-allowed; }
+
+  .task-progress { height: 6px; margin-top: 6px; }
+  .checklist {
+    flex: 1 1 calc(100% - 36px);
+    min-width: 0;
+    margin: 4px 0 0 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sub { display: flex; align-items: center; gap: 10px; }
+  .sub .title { font-size: .95rem; }
+  .sub.done .title { text-decoration: line-through; color: var(--muted); }
+  .check.small { width: 20px; height: 20px; }
+  .sub.done .check { background: var(--accent); border-color: var(--accent); }
+  .sub.done .check svg { opacity: 1; }
+  .check.small svg { width: 12px; height: 12px; }
+  .sub-form { display: flex; gap: 8px; margin-top: 4px; }
+  .sub-input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: .95rem;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+  }
+  .sub-input:focus { border-color: var(--primary); }
+  .small-btn { padding: 0 14px; border-radius: 10px; font-size: .9rem; flex-shrink: 0; white-space: nowrap; }
+
+  .justify-btn {
+    background: none;
+    color: var(--primary);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: .8rem;
+    white-space: nowrap;
+  }
+  .justify-btn:hover { background: var(--bg); }
+  .justification { font-size: .85rem; color: var(--muted); font-style: italic; margin-top: 2px; }
+  .justify-form {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 4px 0 0 36px;
+  }
+  .justify-form .field { width: 100%; font-size: .95rem; padding: 10px 12px; }
+  .justify-form .row { gap: 8px; }
+  li.item.justified:not(.done) { border-style: dashed; }
+
+  .reward-block {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 4px 0 0 36px;
+  }
+  .reward-toggle { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); cursor: pointer; }
+  .reward-toggle input { width: 18px; height: 18px; accent-color: var(--primary); }
+  .reward-line { display: flex; align-items: center; gap: 8px; font-size: .9rem; flex-wrap: wrap; }
+
+  .reward-icon-btn {
+    font-size: 1.6rem;
+    background: none;
+    border: none;
+    padding: 4px;
+    border-radius: 10px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .reward-icon-btn:hover { background: var(--bg); }
+  .icon-picker {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+    margin: 4px 0 0 36px;
+  }
+  .icon-opt {
+    font-size: 1.4rem;
+    padding: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .icon-opt.selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+
+  .reward-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: .9rem; }
+  .reward-actions .qty-input { width: 80px; padding: 6px 8px; font-size: .95rem; }
+  .qty-btn { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; width: 34px; height: 34px; font-size: 1.1rem; }
+  .qty-btn:disabled { opacity: .4; cursor: default; }
+  .buy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: .9rem; color: var(--muted); }
+  .buy-row .qty-input { width: 80px; padding: 6px 8px; font-size: .95rem; }
+  .justify-form .qty-input { width: 110px; flex: 0 0 auto; }
+
+  .reward-item { align-items: flex-start; }
+  .reward-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .reward-hero { display: flex; align-items: center; gap: 12px; }
+  .reward-icon-btn { font-size: 2.6rem; line-height: 1; background: none; border: none; padding: 2px; border-radius: 12px; cursor: pointer; }
+  .reward-icon-btn:hover { background: var(--bg); }
+  .reward-icon-btn svg { width: 56px; height: 56px; display: block; }
+  .reward-count { font-size: 2rem; font-weight: 800; color: var(--primary); }
+  .reward-side { display: flex; flex-direction: column; gap: 4px; }
+
+  .coin-balance {
+    margin-left: auto;
+    margin-right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 800;
+    font-size: 1.3rem;
+    color: var(--primary);
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  .coin-icon svg { width: 24px; height: 24px; display: block; }
+  .coin-mini { display: inline-flex; }
+  .coin-mini svg { width: 18px; height: 18px; display: block; }
+  .price-tag {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px 8px;
+  }
+  .reward-side { align-items: flex-end; }
+  .reward-bottom { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 6px; }
+  .shake { animation: shake .4s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .reward-item { position: relative; }
+  .reward-item .price-tag {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 1.25rem;
+    padding: 6px 10px;
+  }
+  .reward-item .price-tag .coin-mini svg { width: 26px; height: 26px; }
+  .reward-side.has-price { padding-top: 46px; }
+
+  /* Cards de recompensa mais compactos */
+  .reward-item { padding: 10px 12px; gap: 10px; }
+  .reward-col { gap: 4px; }
+  .reward-hero { gap: 8px; }
+  .reward-icon-btn { font-size: 1.7rem; }
+  .reward-icon-btn svg { width: 40px; height: 40px; }
+  .reward-count { font-size: 1.3rem; }
+  .reward-item .title { font-size: .95rem; }
+  .reward-item .meta { font-size: .78rem; }
+  .reward-bottom { margin-top: 2px; }
+  .reward-item .price-tag { top: 6px; right: 6px; font-size: 1rem; padding: 4px 8px; }
+  .reward-item .price-tag .coin-mini svg { width: 20px; height: 20px; }
+  .reward-side { gap: 2px; }
+  .reward-side.has-price { padding-top: 36px; }
+  .reward-item .icon-btn { padding: 4px; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="top">
+    <div>
+      <h1>Minhas Tarefas</h1>
+      <p>Organize o seu dia, uma tarefa por vez.</p>
+    </div>
+    <div class="coin-balance" id="coinBalance" aria-label="Saldo de moedas"></div>
+    <button type="button" class="gear" id="openSettings" aria-label="Opções">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" data-tab="tasks" class="active">Tarefas</button>
+    <button type="button" data-tab="routine">Rotina</button>
+    <button type="button" data-tab="habits">Hábitos</button>
+    <button type="button" data-tab="rewards">Recompensas</button>
+  </nav>
+
+  <p class="notice" id="notice" hidden></p>
+
+  <!-- ===== Aba Tarefas ===== -->
+  <section id="viewTasks">
+    <form class="row" id="addForm" style="margin-bottom:20px">
+      <input type="text" id="newTask" placeholder="O que você precisa fazer?" maxlength="200" autocomplete="off" required>
+      <button type="submit" class="btn-primary" style="padding:14px 22px">Adicionar</button>
+    </form>
+
+    <div class="toolbar">
+      <span id="counter"></span>
+      <div class="filters">
+        <button type="button" data-filter="all" class="active">Todas</button>
+        <button type="button" data-filter="pending">Pendentes</button>
+        <button type="button" data-filter="done">Concluídas</button>
+      </div>
+    </div>
+
+    <ul id="taskList"></ul>
+    <p class="empty" id="taskEmpty" hidden>Nenhuma tarefa por aqui.</p>
+  </section>
+
+  <!-- ===== Aba Rotina ===== -->
+  <section id="viewRoutine" hidden>
+    <div class="progress-card">
+      <h2 id="todayLabel"></h2>
+      <p class="progress-text" id="progressText"></p>
+      <div class="progress"><span id="progressBar"></span></div>
+    </div>
+
+    <form class="routine-form" id="routineForm">
+      <input type="text" id="routineText" class="field" placeholder="Nome da rotina, ex.: Beber água" maxlength="200" required>
+
+      <div class="row">
+        <select id="routineFreq" class="field">
+          <option value="daily">Todo dia</option>
+          <option value="weekly">Semanal</option>
+          <option value="monthly">Mensal</option>
+        </select>
+      </div>
+
+      <div id="weeklyBox" class="days row" hidden></div>
+
+      <div id="monthlyBox" class="row" hidden>
+        <select id="monthMode" class="field">
+          <option value="day">Dia fixo do mês</option>
+          <option value="nth">Dia da semana no mês</option>
+        </select>
+        <div id="monthDayBox" class="row">
+          <span>Dia</span>
+          <input type="number" id="monthDay" class="field" min="1" max="31" value="1" style="width:90px">
+        </div>
+        <div id="monthNthBox" class="row" hidden>
+          <select id="monthNth" class="field"></select>
+          <select id="monthWeekday" class="field"></select>
+        </div>
+      </div>
+
+      <div class="row">
+        <button type="submit" id="routineSubmit" class="btn-primary" style="padding:12px;flex:1">Adicionar rotina</button>
+        <button type="button" id="routineCancel" class="icon-btn" style="padding:12px" hidden>Cancelar</button>
+      </div>
+    </form>
+
+    <ul id="routineList"></ul>
+    <p class="empty" id="routineEmpty" hidden>Nenhuma rotina para hoje.</p>
+
+    <details class="upcoming" id="past">
+      <summary>Não feitas em dias anteriores</summary>
+      <div id="pastList"></div>
+    </details>
+
+    <details class="upcoming" id="upcoming">
+      <summary>Próximas rotinas</summary>
+      <div id="upcomingList"></div>
+    </details>
+  </section>
+
+  <!-- ===== Aba Recompensas ===== -->
+  <section id="viewRewards" hidden>
+    <form class="row" id="rewardForm" style="margin-bottom:20px">
+      <input type="text" id="newReward" placeholder="Nova recompensa, ex.: Assistir um episódio" maxlength="120" autocomplete="off" required>
+      <button type="submit" class="btn-primary" style="padding:14px 22px">Adicionar</button>
+    </form>
+    <ul id="rewardList"></ul>
+    <p class="empty" id="rewardEmpty" hidden>Nenhuma recompensa ainda. Crie uma ao marcar uma tarefa com recompensa.</p>
+  </section>
+
+  <!-- ===== Aba Hábitos ===== -->
+  <section id="viewHabits" hidden>
+    <form class="routine-form" id="habitForm">
+      <input type="text" id="habitText" class="field" placeholder="Nome do hábito, ex.: Beber água" maxlength="200" required>
+
+      <div class="row">
+        <select id="habitType" class="field">
+          <option value="good">Quero ter (positivo)</option>
+          <option value="bad">Quero evitar (negativo)</option>
+        </select>
+        <select id="habitIcon" class="field"></select>
+      </div>
+
+      <div class="row">
+        <select id="habitFreq" class="field">
+          <option value="all">Todos os dias</option>
+          <option value="custom">Dias específicos</option>
+          <option value="weekly">X dias por semana</option>
+        </select>
+        <select id="habitGoal" class="field" hidden></select>
+      </div>
+
+      <div id="habitDaysBox" class="days row" hidden></div>
+
+      <div class="row">
+        <button type="submit" id="habitSubmit" class="btn-primary" style="padding:12px;flex:1">Adicionar hábito</button>
+        <button type="button" id="habitCancel" class="icon-btn" style="padding:12px" hidden>Cancelar</button>
+      </div>
+    </form>
+
+    <ul id="habitList"></ul>
+    <p class="empty" id="habitEmpty" hidden>Nenhum hábito cadastrado ainda.</p>
+  </section>
+</div>
+
+<dialog id="settings" class="settings">
+  <h2 style="margin:0 0 8px;font-size:1.2rem">Opções</h2>
+  <div class="setting-row">
+    <label for="darkMode">Modo escuro</label>
+    <input type="checkbox" id="darkMode">
+  </div>
+  <div class="setting-row">
+    <label for="soundToggle">Sons</label>
+    <input type="checkbox" id="soundToggle">
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px">
+    <button type="button" class="btn-primary" style="padding:10px 18px" id="closeSettings">Fechar</button>
+  </div>
+</dialog>
+
+<script>
+  // ---------- Dados ----------
+  const KEY = "minhas-tarefas-v2";
+  const OLD_KEY = "minhas-tarefas-v1";
+  const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+  const ORDINALS = ["1º", "2º", "3º", "4º"];
+
+  const store = {
+    load() {
+      try {
+        const data = JSON.parse(localStorage.getItem(KEY));
+        if (data && typeof data === "object") {
+          return {
+            tasks: data.tasks || [],
+            routines: data.routines || [],
+            completions: data.completions || {},
+            justifications: data.justifications || {},
+            rewards: data.rewards || []
+          };
+        }
+      } catch {}
+      // Migra as tarefas da versão 1, se existirem
+      let oldTasks = [];
+      try {
+        oldTasks = JSON.parse(localStorage.getItem(OLD_KEY)) || [];
+      } catch {}
+      return { tasks: Array.isArray(oldTasks) ? oldTasks : [], routines: [], completions: {}, justifications: {}, rewards: [] };
+    },
+    save(state) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  };
+
+  let state = store.load();
+  ensureCoinReward();
+  let filter = "all";
+  // Ícones originais (sem logotipos ou arte de jogos existentes)
+  const SVG_ICONS = {
+    "svg:coin": '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#f5c542" stroke="#b07d12" stroke-width="3"/><circle cx="24" cy="24" r="14" fill="none" stroke="#b07d12" stroke-width="2.5"/><polygon points="24,15 26.5,21 33,21.5 28,25.5 29.7,32 24,28.5 18.3,32 20,25.5 15,21.5 21.5,21" fill="#b07d12"/></svg>',
+    "svg:gem": '<svg viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,4 42,18 24,44 6,18" fill="#3fbf6a" stroke="#1d6b3a" stroke-width="2.5" stroke-linejoin="round"/><polygon points="24,4 33,18 24,44 15,18" fill="#7be39b" opacity=".65"/></svg>'
+  };
+  const ICON_TEXT = { "svg:coin": "🪙", "svg:gem": "💎" };
+  let rewardIconOpenId = null;
+  let qtyEditId = null; // recompensa em modo de edição de quantidade
+  let qtyDraft = 0; // recompensa com o seletor de ícone aberto
+  const REWARD_ICONS = ["svg:coin", "svg:gem", "🎁", "🍫", "😴", "🎮", "💰", "🍕", "🍦", "🎬", "📺", "☕", "🛁", "🎧", "📚", "🛒", "⚽", "🏖️", "🍔", "🎟️", "💤", "🌟", "🏆", "🛍️", "🪙", "💎"];
+  let rewardEditId = null; // tarefa com o formulário de troca de recompensa aberto
+  const OTHER_REWARD = "__nova__";
+
+  function newId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function todayKey(d = new Date()) {
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function persist() {
+    const ok = store.save(state);
+    showNotice(ok ? "" : "Não foi possível salvar no navegador. Verifique se o armazenamento está ativado.");
+    return ok;
+  }
+
+  // Regra de recorrência: a rotina aparece nesse dia?
+  function appliesOn(r, d) {
+    if (r.freq === "daily") return true;
+    if (r.freq === "weekly") return r.days.includes(d.getDay());
+    if (r.freq === "monthly") {
+      if (r.mode === "day") return d.getDate() === r.day;
+      return d.getDay() === r.weekday && Math.ceil(d.getDate() / 7) === r.nth;
+    }
+    return false;
+  }
+
+  function describeRoutine(r) {
+    if (r.freq === "daily") return "Todo dia";
+    if (r.freq === "weekly") return "Toda semana: " + r.days.map(i => DAYS[i]).join(", ");
+    if (r.mode === "day") return `Todo dia ${r.day} do mês`;
+    return `Todo ${ORDINALS[r.nth - 1]} ${WEEKDAYS[r.weekday]} do mês`;
+  }
+
+  // ---------- Interface geral ----------
+  const $ = id => document.getElementById(id);
+  const notice = $("notice");
+
+  const icons = {
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
+  };
+
+  function showNotice(message) {
+    notice.textContent = message;
+    notice.hidden = !message;
+  }
+
+  // Edição no próprio texto: Enter salva, Esc cancela, sair do campo salva
+  function inlineEdit(el, current, onSave) {
+    const field = document.createElement("input");
+    field.type = "text";
+    field.className = "title-input";
+    field.value = current;
+    field.maxLength = 200;
+
+    let cancelled = false;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      const v = field.value.trim();
+      if (!cancelled && v && v !== current) onSave(v);
+      renderAll();
+    };
+
+    field.addEventListener("keydown", e => {
+      if (e.key === "Enter") field.blur();
+      if (e.key === "Escape") { cancelled = true; field.blur(); }
+    });
+    field.addEventListener("blur", finish);
+
+    el.replaceWith(field);
+    field.focus();
+    field.select();
+  }
+
+  function showTab(name) {
+    document.querySelectorAll(".tabs button").forEach(b => {
+      b.classList.toggle("active", b.dataset.tab === name);
+    });
+    $("viewTasks").hidden = name !== "tasks";
+    $("viewRoutine").hidden = name !== "routine";
+    $("viewHabits").hidden = name !== "habits";
+    $("viewRewards").hidden = name !== "rewards";
+    if (name === "rewards") renderRewards();
+    if (name === "habits") renderHabits();
+    showNotice("");
+  }
+
+  function renderAll() {
+    renderTasks();
+    renderRewards();
+    renderRoutine();
+    renderHabits();
+  }
+
+  // ---------- Aba Tarefas ----------
+  function visibleTasks() {
+    if (filter === "pending") return state.tasks.filter(t => !t.done);
+    if (filter === "done") return state.tasks.filter(t => t.done);
+    return state.tasks;
+  }
+
+  function renderTasks() {
+    renderCoinBalance();
+    const list = $("taskList");
+    list.replaceChildren();
+
+    const shown = visibleTasks();
+    shown.forEach(task => list.appendChild(createTaskItem(task)));
+    $("taskEmpty").hidden = shown.length > 0;
+
+    const pending = state.tasks.filter(t => !t.done).length;
+    $("counter").textContent = pending === 1 ? "1 tarefa pendente" : `${pending} tarefas pendentes`;
+  }
+
+  // Tarefas com subtarefas: concluída quando todas as subtarefas estiverem feitas
+  const openChecklists = new Set();
+
+  // Usa pointerdown: o clique em um botão do próprio card pode redesenhar a lista
+  // antes do evento de clique terminar, e aí o alvo já não estaria mais na tela
+  document.addEventListener("pointerdown", e => {
+    // Toque dentro de qualquer card não fecha nada: o próprio card cuida do seu botão
+    if (e.target.closest("#taskList li")) return;
+    if (openChecklists.size) {
+      openChecklists.clear();
+      renderTasks();
+    }
+  });
+  let focusSubTask = null;
+
+  function syncTask(task) {
+    if (task.subtasks && task.subtasks.length) {
+      task.done = task.subtasks.every(s => s.done);
+    }
+  }
+
+  function buildChecklist(task) {
+    const box = document.createElement("div");
+    box.className = "checklist";
+
+    (task.subtasks || []).forEach(sub => {
+      const row = document.createElement("div");
+      row.className = "sub" + (sub.done ? " done" : "");
+
+      const cb = document.createElement("button");
+      cb.className = "check small";
+      cb.type = "button";
+      cb.setAttribute("aria-label", "Marcar subtarefa");
+      cb.innerHTML = icons.check;
+      cb.addEventListener("click", () => {
+        sub.done = !sub.done;
+        if (!sub.done) sounds.uncheck();
+        else if (task.subtasks.every(s => s.done)) sounds.celebrate();
+        else sounds.check();
+        syncTask(task);
+        persist();
+        renderTasks();
+      });
+
+      const txt = document.createElement("span");
+      txt.className = "title";
+      txt.textContent = sub.text;
+      txt.addEventListener("dblclick", () => inlineEdit(txt, sub.text, v => { sub.text = v; persist(); }));
+
+      const del = document.createElement("button");
+      del.className = "icon-btn del";
+      del.type = "button";
+      del.setAttribute("aria-label", "Excluir subtarefa");
+      del.innerHTML = icons.trash;
+      del.addEventListener("click", () => {
+        sounds.remove();
+        task.subtasks = task.subtasks.filter(s => s.id !== sub.id);
+        syncTask(task);
+        persist();
+        renderTasks();
+      });
+
+      const editSub = document.createElement("button");
+      editSub.className = "icon-btn";
+      editSub.type = "button";
+      editSub.setAttribute("aria-label", "Editar subtarefa");
+      editSub.innerHTML = icons.edit;
+      editSub.addEventListener("click", () => inlineEdit(txt, sub.text, v => { sub.text = v; persist(); }));
+
+      row.append(cb, txt, editSub, del);
+      box.appendChild(row);
+    });
+
+    const form = document.createElement("form");
+    form.className = "sub-form";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "sub-input";
+    input.placeholder = "Nova subtarefa";
+    input.maxLength = 200;
+
+    const add = document.createElement("button");
+    add.type = "submit";
+    add.className = "btn-primary small-btn";
+    add.textContent = "Adicionar";
+
+    form.append(input, add);
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      task.subtasks = task.subtasks || [];
+      task.subtasks.push({ id: newId(), text, done: false });
+      syncTask(task);
+      persist();
+      focusSubTask = task.id;
+      renderTasks();
+    });
+
+    box.appendChild(form);
+
+    // Mantém o cursor no campo para adicionar várias subtarefas seguidas
+    if (focusSubTask === task.id) {
+      focusSubTask = null;
+      setTimeout(() => input.focus(), 0);
+    }
+
+    return box;
+  }
+
+  function createTaskItem(task) {
+    const li = document.createElement("li");
+    li.className = "item" + (task.done ? " done" : "");
+
+    const check = document.createElement("button");
+    check.className = "check";
+    check.type = "button";
+    check.setAttribute("aria-label", task.done ? "Marcar como pendente" : "Marcar como concluída");
+    check.innerHTML = icons.check;
+    check.addEventListener("click", () => {
+      task.done = !task.done;
+      syncTaskReward(task);
+      if (task.subtasks) task.subtasks.forEach(s => { s.done = task.done; });
+      if (!task.done) sounds.uncheck();
+      else if (task.subtasks && task.subtasks.length) sounds.celebrate();
+      else sounds.check();
+      persist();
+      renderTasks();
+    });
+
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = task.text;
+    title.addEventListener("dblclick", () => inlineEdit(title, task.text, v => { task.text = v; persist(); }));
+
+    const body = document.createElement("div");
+    body.className = "body";
+    body.appendChild(title);
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "icon-btn";
+    editBtn.type = "button";
+    editBtn.setAttribute("aria-label", "Editar tarefa");
+    editBtn.innerHTML = icons.edit;
+    editBtn.addEventListener("click", () => inlineEdit(title, task.text, v => { task.text = v; persist(); }));
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "icon-btn del";
+    delBtn.type = "button";
+    delBtn.setAttribute("aria-label", "Excluir tarefa");
+    delBtn.innerHTML = icons.trash;
+    delBtn.addEventListener("click", () => {
+      li.classList.add("removing");
+      setTimeout(() => {
+        sounds.remove();
+        state.tasks = state.tasks.filter(t => t.id !== task.id);
+        persist();
+        renderTasks();
+      }, 200);
+    });
+
+    if (task.subtasks && task.subtasks.length) {
+      const progress = document.createElement("div");
+      progress.className = "meta";
+      const doneSub = task.subtasks.filter(s => s.done).length;
+      progress.textContent = `Checklist: ${doneSub} de ${task.subtasks.length}`;
+      progress.style.cursor = "pointer";
+      progress.addEventListener("click", () => listBtn.click());
+      body.appendChild(progress);
+
+      const bar = document.createElement("div");
+      bar.className = "progress task-progress";
+      bar.style.cursor = "pointer";
+      const fill = document.createElement("span");
+      fill.style.width = (doneSub / task.subtasks.length * 100) + "%";
+      bar.appendChild(fill);
+      bar.addEventListener("click", () => listBtn.click());
+      body.appendChild(bar);
+    }
+
+    const listBtn = document.createElement("button");
+    listBtn.className = "icon-btn";
+    listBtn.type = "button";
+    listBtn.setAttribute("aria-label", "Abrir checklist");
+    listBtn.innerHTML = icons.list;
+    listBtn.addEventListener("click", () => {
+      if (openChecklists.has(task.id)) openChecklists.delete(task.id);
+      else openChecklists.add(task.id);
+      renderTasks();
+    });
+
+    li.dataset.taskId = task.id;
+    li.append(check, body, listBtn, editBtn, delBtn);
+    li.appendChild(buildRewardBlock(task));
+    if (openChecklists.has(task.id)) li.appendChild(buildChecklist(task));
+    return li;
+  }
+
+  // ---------- Recompensas ----------
+  function rewardIcon(rw) {
+    return rw.icon || "🎁";
+  }
+
+  // Texto (emoji) do ícone, para lugares que só aceitam texto
+  function rewardIconText(rw) {
+    const ic = rewardIcon(rw);
+    return ICON_TEXT[ic] || ic;
+  }
+
+  // Preenche um elemento com o ícone (emoji ou SVG)
+  function fillIcon(el, icon) {
+    if (SVG_ICONS[icon]) el.innerHTML = SVG_ICONS[icon];
+    else el.textContent = icon;
+  }
+
+  function buildIconPicker(rw) {
+    const grid = document.createElement("div");
+    grid.className = "icon-picker";
+    REWARD_ICONS.forEach(ic => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "icon-opt" + (rewardIcon(rw) === ic ? " selected" : "");
+      fillIcon(b, ic);
+      b.setAttribute("aria-label", "Usar ícone");
+      b.addEventListener("click", () => {
+        rw.icon = ic;
+        rewardIconOpenId = null;
+        persist();
+        renderAll();
+      });
+      grid.appendChild(b);
+    });
+    return grid;
+  }
+
+  function rewardById(id) {
+    return state.rewards.find(rw => rw.id === id) || null;
+  }
+
+  // Moedas: recompensa especial, criada automaticamente
+  function coinReward() {
+    return state.rewards.find(rw => rw.isCoin) || null;
+  }
+
+  function ensureCoinReward() {
+    if (!coinReward()) state.rewards.push({ id: "coins", text: "Moedas", icon: "svg:coin", isCoin: true, qty: 0 });
+  }
+
+  // Remove do estoque o que a tarefa tinha concedido
+  function ungrantTask(task) {
+    if (task.grantedRewardId) {
+      const old = rewardById(task.grantedRewardId);
+      if (old) old.qty = Math.max(0, (old.qty || 0) - (task.grantedQty || 0));
+    }
+    task.grantedRewardId = null;
+    task.grantedQty = 0;
+  }
+
+  // Tarefa concluída com recompensa: adiciona ao estoque (uma vez só)
+  function syncTaskReward(task) {
+    const want = task.done && task.hasReward && task.rewardId ? task.rewardId : null;
+    if (task.grantedRewardId && task.grantedRewardId !== want) ungrantTask(task);
+    if (want && !task.grantedRewardId) {
+      const rw = rewardById(want);
+      if (rw) {
+        const q = task.rewardQty || 1;
+        rw.qty = (rw.qty || 0) + q;
+        task.grantedRewardId = want;
+        task.grantedQty = q;
+      }
+    }
+  }
+
+  function changeQty(rw, value) {
+    rw.qty = Math.max(0, parseInt(value, 10) || 0);
+    persist();
+    renderAll();
+  }
+
+  function coinIconKey() {
+    const c = coinReward();
+    return c ? rewardIcon(c) : "svg:coin";
+  }
+
+  // Treme um elemento (feedback de "não pode")
+  function shake(el) {
+    if (!el) return;
+    el.classList.remove("shake");
+    void el.offsetWidth;
+    el.classList.add("shake");
+    el.addEventListener("animationend", () => el.classList.remove("shake"), { once: true });
+  }
+
+  function renderCoinBalance() {
+    const el = $("coinBalance");
+    const coin = coinReward();
+    el.replaceChildren();
+    const ic = document.createElement("span");
+    ic.className = "coin-icon";
+    fillIcon(ic, coinIconKey());
+    const n = document.createElement("span");
+    n.textContent = coin ? (coin.qty || 0) : 0;
+    el.append(ic, n);
+  }
+
+  // Opções de compra: "Pode ser comprada" + preço (aparece só ao marcar)
+  function buildBuyOptions(rw) {
+    const wrap = document.createElement("div");
+    wrap.className = "buy-row";
+
+    const toggle = document.createElement("label");
+    toggle.className = "reward-toggle";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!rw.buyable;
+    const boxText = document.createElement("span");
+    boxText.textContent = "Pode ser comprada";
+    toggle.append(box, boxText);
+
+    const priceBox = document.createElement("span");
+    priceBox.className = "buy-price";
+    priceBox.style.display = "inline-flex";
+    priceBox.style.alignItems = "center";
+    priceBox.style.gap = "6px";
+    const price = document.createElement("input");
+    price.type = "number";
+    price.min = "1";
+    price.className = "field qty-input";
+    price.value = rw.price || 10;
+    price.setAttribute("aria-label", "Preço em moedas");
+    const ic = document.createElement("span");
+    ic.className = "coin-mini";
+    fillIcon(ic, coinIconKey());
+    priceBox.append(price, ic);
+    priceBox.hidden = !box.checked;
+
+    box.addEventListener("change", () => { priceBox.hidden = !box.checked; });
+    wrap.append(toggle, priceBox);
+
+    return {
+      el: wrap,
+      get: () => ({
+        buyable: box.checked,
+        price: Math.max(1, parseInt(price.value, 10) || 1)
+      })
+    };
+  }
+
+  function buyReward(rw, priceEl) {
+    const coin = coinReward();
+    if (!coin) return;
+    const price = rw.price || 0;
+    if ((coin.qty || 0) < price) {
+      sounds.deny();
+      shake(priceEl);
+      shake($("coinBalance"));
+      return;
+    }
+    coin.qty = (coin.qty || 0) - price;
+    rw.qty = (rw.qty || 0) + 1;
+    sounds.check();
+    persist();
+    renderAll();
+  }
+
+  function buildRewardBlock(task) {
+    const wrap = document.createElement("div");
+    wrap.className = "reward-block";
+
+    const label = document.createElement("label");
+    label.className = "reward-toggle";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !!task.hasReward;
+    const txt = document.createElement("span");
+    txt.textContent = "Esta tarefa tem recompensa";
+    label.append(box, txt);
+    wrap.appendChild(label);
+
+    box.addEventListener("change", () => {
+      ungrantTask(task);
+      task.hasReward = box.checked;
+      if (!box.checked) {
+        task.rewardId = null;
+        if (rewardEditId === task.id) rewardEditId = null;
+      }
+      syncTaskReward(task);
+      persist();
+      renderTasks();
+    });
+
+    if (!task.hasReward) return wrap;
+
+    const reward = rewardById(task.rewardId);
+    if (reward && rewardEditId !== task.id) {
+      const line = document.createElement("div");
+      line.className = "reward-line";
+      const name = document.createElement("span");
+      const q = task.rewardQty || 1;
+      name.textContent = rewardIconText(reward) + " " + reward.text + (q > 1 ? " × " + q : "");
+      const change = document.createElement("button");
+      change.type = "button";
+      change.className = "justify-btn";
+      change.textContent = "Trocar";
+      change.addEventListener("click", () => { rewardEditId = task.id; renderTasks(); });
+      line.append(name, change);
+      wrap.appendChild(line);
+    } else {
+      wrap.appendChild(buildRewardForm(task));
+    }
+    return wrap;
+  }
+
+  function buildRewardForm(task) {
+    const form = document.createElement("div");
+    form.className = "justify-form";
+    form.style.margin = "0";
+
+    const select = document.createElement("select");
+    select.className = "field";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Escolha uma recompensa";
+    select.appendChild(placeholder);
+    [...state.rewards]
+      .sort((a, b) => a.text.localeCompare(b.text, "pt-BR"))
+      .forEach(rw => {
+        const o = document.createElement("option");
+        o.value = rw.id;
+        o.textContent = rewardIconText(rw) + " " + rw.text;
+        select.appendChild(o);
+      });
+    const other = document.createElement("option");
+    other.value = OTHER_REWARD;
+    other.textContent = "Nova recompensa...";
+    select.appendChild(other);
+    if (task.rewardId && rewardById(task.rewardId)) select.value = task.rewardId;
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "field";
+    input.placeholder = "Nome da recompensa, ex.: Assistir um episódio";
+    input.maxLength = 120;
+    input.hidden = select.value !== OTHER_REWARD;
+    select.addEventListener("change", () => {
+      input.hidden = select.value !== OTHER_REWARD;
+      if (!input.hidden) input.focus();
+      newBuy.el.hidden = input.hidden;
+    });
+
+    const newBuy = buildBuyOptions({});
+    newBuy.el.hidden = true;
+
+    const qtyRow = document.createElement("div");
+    qtyRow.className = "row";
+    const qtyLabel = document.createElement("span");
+    qtyLabel.textContent = "Quantidade";
+    const qty = document.createElement("input");
+    qty.type = "number";
+    qty.className = "field qty-input";
+    qty.min = "1";
+    qty.max = "999";
+    qty.value = task.rewardQty || 1;
+    qtyRow.append(qtyLabel, qty);
+
+    const actions = document.createElement("div");
+    actions.className = "row";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "btn-primary small-btn";
+    save.style.padding = "8px 16px";
+    save.textContent = "Salvar";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "justify-btn";
+    cancel.textContent = "Cancelar";
+    actions.append(save, cancel);
+
+    save.addEventListener("click", () => {
+      let rewardId = select.value;
+      if (rewardId === OTHER_REWARD) {
+        const text = input.value.trim();
+        if (!text) { showNotice("Escreva o nome da recompensa."); return; }
+        const existing = state.rewards.find(rw => rw.text.toLowerCase() === text.toLowerCase());
+        if (existing) {
+          rewardId = existing.id;
+        } else {
+          rewardId = newId();
+          state.rewards.push({ id: rewardId, text, qty: 0, ...newBuy.get() });
+        }
+      }
+      if (!rewardId) { showNotice("Escolha uma recompensa ou crie uma nova."); return; }
+      ungrantTask(task);
+      task.rewardId = rewardId;
+      task.hasReward = true;
+      task.rewardQty = Math.max(1, parseInt(qty.value, 10) || 1);
+      syncTaskReward(task);
+      rewardEditId = null;
+      persist();
+      renderAll();
+    });
+
+    cancel.addEventListener("click", () => {
+      if (!task.rewardId) task.hasReward = false;
+      rewardEditId = null;
+      persist();
+      renderTasks();
+    });
+
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); save.click(); }
+    });
+
+    form.append(select, input, newBuy.el, qtyRow, actions);
+    return form;
+  }
+
+  $("rewardForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const input = $("newReward");
+    const text = input.value.trim();
+    if (!text) return;
+    const exists = state.rewards.some(rw => rw.text.toLowerCase() === text.toLowerCase());
+    if (exists) {
+      showNotice("Essa recompensa já existe.");
+      return;
+    }
+    state.rewards.push({ id: newId(), text, qty: 0 });
+    input.value = "";
+    persist();
+    renderRewards();
+  });
+
+  function renderRewards() {
+    const list = $("rewardList");
+    list.replaceChildren();
+    renderCoinBalance();
+    const sorted = [...state.rewards].sort(
+      (a, b) => (b.isCoin ? 1 : 0) - (a.isCoin ? 1 : 0) || a.text.localeCompare(b.text, "pt-BR")
+    );
+
+    sorted.forEach(rw => {
+      const li = document.createElement("li");
+      li.className = "item reward-item";
+      const qty = rw.qty || 0;
+      const editing = qtyEditId === rw.id;
+      const isCoin = !!rw.isCoin;
+      let editBuy = null;
+
+      const col = document.createElement("div");
+      col.className = "reward-col";
+
+      // Topo: ícone e quantidade
+      const hero = document.createElement("div");
+      hero.className = "reward-hero";
+      const iconBtn = document.createElement("button");
+      iconBtn.type = "button";
+      iconBtn.className = "reward-icon-btn";
+      fillIcon(iconBtn, rewardIcon(rw));
+      iconBtn.setAttribute("aria-label", "Trocar ícone");
+      iconBtn.addEventListener("click", () => {
+        rewardIconOpenId = rewardIconOpenId === rw.id ? null : rw.id;
+        renderRewards();
+      });
+      const count = document.createElement("span");
+      count.className = "reward-count";
+      count.textContent = "× " + qty;
+      hero.append(iconBtn, count);
+      col.appendChild(hero);
+
+      if (rewardIconOpenId === rw.id) col.appendChild(buildIconPicker(rw));
+
+      // Nome e vínculos
+      const body = document.createElement("div");
+      body.className = "body";
+      const title = document.createElement("span");
+      title.className = "title";
+      title.textContent = rw.text;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      if (isCoin) {
+        meta.textContent = "Ganhe moedas concluindo tarefas e use para comprar recompensas";
+      } else {
+        const linked = state.tasks.filter(t => t.rewardId === rw.id).map(t => t.text);
+        meta.textContent = linked.length ? "Tarefas: " + linked.join(", ") : "Nenhuma tarefa vinculada";
+      }
+      body.append(title, meta);
+      col.appendChild(body);
+
+      // Lateral: preço (se comprável), editar e excluir
+      const side = document.createElement("div");
+      side.className = "reward-side";
+      let priceTag = null;
+      if (!isCoin && rw.buyable) {
+        priceTag = document.createElement("div");
+        priceTag.className = "price-tag";
+        const p = document.createElement("span");
+        p.textContent = rw.price || 0;
+        const ic = document.createElement("span");
+        ic.className = "coin-mini";
+        fillIcon(ic, coinIconKey());
+        priceTag.append(p, ic);
+        side.appendChild(priceTag);
+        side.classList.add("has-price");
+      }
+
+      if (editing) {
+        // Edição: quantidade e opção de compra
+        const editor = document.createElement("div");
+        editor.className = "reward-actions";
+        const minus = document.createElement("button");
+        minus.type = "button";
+        minus.className = "qty-btn";
+        minus.textContent = "−";
+        minus.setAttribute("aria-label", "Diminuir quantidade");
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.className = "field qty-input";
+        input.value = qtyDraft;
+        input.setAttribute("aria-label", "Quantidade");
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.className = "qty-btn";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", "Aumentar quantidade");
+        minus.addEventListener("click", () => { qtyDraft = Math.max(0, qtyDraft - 1); input.value = qtyDraft; });
+        plus.addEventListener("click", () => { qtyDraft += 1; input.value = qtyDraft; });
+        input.addEventListener("input", () => { qtyDraft = Math.max(0, parseInt(input.value, 10) || 0); });
+        editor.append(minus, input, plus);
+        col.appendChild(editor);
+
+        if (!isCoin) {
+          editBuy = buildBuyOptions(rw);
+          col.appendChild(editBuy.el);
+        }
+
+        const btns = document.createElement("div");
+        btns.className = "reward-actions";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "btn-primary small-btn";
+        save.style.padding = "8px 14px";
+        save.textContent = "Salvar";
+        save.addEventListener("click", () => {
+          qtyEditId = null;
+          if (editBuy) {
+            const b = editBuy.get();
+            rw.buyable = b.buyable;
+            rw.price = b.price;
+          }
+          changeQty(rw, qtyDraft);
+        });
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "justify-btn";
+        cancel.textContent = "Cancelar";
+        cancel.addEventListener("click", () => { qtyEditId = null; renderRewards(); });
+        btns.append(save, cancel);
+        col.appendChild(btns);
+      } else {
+        // Canto inferior direito: Comprar e Resgatar
+        const bottom = document.createElement("div");
+        bottom.className = "reward-bottom";
+        if (!isCoin && rw.buyable) {
+          const buyBtn = document.createElement("button");
+          buyBtn.type = "button";
+          buyBtn.className = "justify-btn";
+          buyBtn.textContent = "Comprar";
+          buyBtn.addEventListener("click", () => buyReward(rw, priceTag));
+          bottom.appendChild(buyBtn);
+        }
+        const redeem = document.createElement("button");
+        redeem.type = "button";
+        redeem.className = "justify-btn";
+        redeem.textContent = "Resgatar";
+        redeem.addEventListener("click", () => {
+          if (qty === 0) {
+            sounds.deny();
+            shake(count);
+            return;
+          }
+          sounds.uncheck();
+          changeQty(rw, qty - 1);
+        });
+        bottom.appendChild(redeem);
+        col.appendChild(bottom);
+      }
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "icon-btn";
+      editBtn.setAttribute("aria-label", "Editar recompensa");
+      editBtn.innerHTML = icons.edit;
+      editBtn.addEventListener("click", () => {
+        if (editing) {
+          qtyEditId = null;
+        } else {
+          qtyEditId = rw.id;
+          qtyDraft = qty;
+        }
+        renderRewards();
+      });
+      const delBtn = document.createElement("button");
+      delBtn.className = "icon-btn del";
+      delBtn.type = "button";
+      delBtn.setAttribute("aria-label", "Excluir recompensa");
+      delBtn.innerHTML = icons.trash;
+      delBtn.addEventListener("click", () => {
+        if (isCoin) { showNotice("As moedas não podem ser excluídas."); return; }
+        state.tasks.forEach(t => {
+          if (t.rewardId === rw.id) { t.rewardId = null; t.hasReward = false; }
+        });
+        state.rewards = state.rewards.filter(r => r.id !== rw.id);
+        persist();
+        renderAll();
+      });
+      side.append(editBtn, delBtn);
+
+      li.append(col, side);
+      list.appendChild(li);
+    });
+
+    $("rewardEmpty").hidden = sorted.length > 0;
+  }
+
+  // ---------- Aba Rotina ----------
+  function isDone(routine, key) {
+    return (state.completions[key] || []).includes(routine.id);
+  }
+
+  function toggleRoutine(id, key = todayKey()) {
+    const list = state.completions[key] || (state.completions[key] = []);
+    const i = list.indexOf(id);
+    if (i >= 0) {
+      list.splice(i, 1);
+      sounds.uncheck();
+    } else {
+      list.push(id);
+      sounds.check();
+    }
+    persist();
+    renderRoutine();
+  }
+
+  function renderRoutine() {
+    const now = new Date();
+    const key = todayKey(now);
+    const list = $("routineList");
+    list.replaceChildren();
+
+    $("todayLabel").textContent = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+    const todays = state.routines.filter(r => appliesOn(r, now));
+    const doneCount = todays.filter(r => isDone(r, key)).length;
+
+    $("progressBar").style.width = todays.length ? (doneCount / todays.length * 100) + "%" : "0%";
+    $("progressText").textContent = todays.length ? `${doneCount} de ${todays.length} feitas hoje` : "";
+
+    todays.forEach(r => list.appendChild(createRoutineItem(r, isDone(r, key))));
+    $("routineEmpty").hidden = todays.length > 0;
+    renderPast();
+    renderUpcoming();
+  }
+
+  // ---------- Justificativas ----------
+  const OTHER_REASON = "__outra__";
+  let openJustifyId = null; // id da rotina com o formulário aberto
+  let openJustifyKey = null; // dia desse formulário
+
+  // Motivos já usados, do mais frequente para o menos frequente (sem diferenciar maiúsculas)
+  function justificationReasons() {
+    const counts = new Map();
+    Object.values(state.justifications).forEach(day => {
+      Object.values(day).forEach(text => {
+        const t = String(text).trim();
+        const k = t.toLowerCase();
+        if (!k) return;
+        const e = counts.get(k);
+        if (e) e.n++;
+        else counts.set(k, { text: t, n: 1 });
+      });
+    });
+    return [...counts.values()]
+      .sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, "pt-BR"))
+      .map(e => e.text);
+  }
+
+  function getJustification(routineId, key) {
+    return ((state.justifications[key] || {})[routineId]) || "";
+  }
+
+  function existedOn(r, d) {
+    const created = new Date(r.createdAt);
+    created.setHours(0, 0, 0, 0);
+    return d >= created;
+  }
+
+  // Só rotinas não feitas de dias já passados (atrasadas) podem ser justificadas
+  function canJustify(r, key) {
+    return !isDone(r, key) && key < todayKey() && existedOn(r, parseKey(key));
+  }
+
+  function parseKey(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function setJustification(routineId, key, text) {
+    if (!state.justifications[key]) state.justifications[key] = {};
+    if (text) state.justifications[key][routineId] = text;
+    else delete state.justifications[key][routineId];
+    if (!Object.keys(state.justifications[key]).length) delete state.justifications[key];
+    persist();
+  }
+
+  function buildJustifyForm(r, key) {
+    const current = getJustification(r.id, key);
+    const reasons = justificationReasons();
+    const known = reasons.includes(current);
+
+    const form = document.createElement("div");
+    form.className = "justify-form";
+
+    const select = document.createElement("select");
+    select.className = "field";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Escolha um motivo";
+    select.appendChild(placeholder);
+    reasons.forEach(t => {
+      const o = document.createElement("option");
+      o.value = t;
+      o.textContent = t;
+      select.appendChild(o);
+    });
+    const other = document.createElement("option");
+    other.value = OTHER_REASON;
+    other.textContent = "Outro (escrever)";
+    select.appendChild(other);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "field";
+    input.placeholder = "Escreva o motivo";
+    input.maxLength = 120;
+
+    if (current) {
+      if (known) select.value = current;
+      else { select.value = OTHER_REASON; input.value = current; }
+    }
+    input.hidden = select.value !== OTHER_REASON;
+    select.addEventListener("change", () => {
+      input.hidden = select.value !== OTHER_REASON;
+      if (!input.hidden) input.focus();
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "row";
+
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "btn-primary small-btn";
+    save.style.padding = "8px 16px";
+    save.textContent = "Salvar";
+
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "justify-btn";
+    cancel.textContent = "Cancelar";
+
+    actions.append(save, cancel);
+    if (current) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "justify-btn";
+      remove.textContent = "Remover";
+      remove.addEventListener("click", () => {
+        setJustification(r.id, key, "");
+        closeJustify();
+      });
+      actions.appendChild(remove);
+    }
+
+    save.addEventListener("click", () => {
+      const text = (select.value === OTHER_REASON ? input.value : select.value).trim();
+      if (!text) {
+        showNotice("Escolha um motivo ou escreva um.");
+        return;
+      }
+      setJustification(r.id, key, text);
+      closeJustify();
+    });
+    cancel.addEventListener("click", closeJustify);
+
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); save.click(); }
+    });
+
+    form.append(select, input, actions);
+    return form;
+  }
+
+  function openJustify(r, key) {
+    openJustifyId = r.id;
+    openJustifyKey = key;
+    renderRoutine();
+  }
+
+  function closeJustify() {
+    openJustifyId = null;
+    openJustifyKey = null;
+    renderRoutine();
+  }
+
+  // Dias anteriores (últimos 7 dias): só o que ficou por fazer
+  function renderPast() {
+    const wrap = $("pastList");
+    wrap.replaceChildren();
+
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+
+    for (let offset = 1; offset <= 7; offset++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() - offset);
+      const key = todayKey(d);
+
+      const items = state.routines.filter(r => appliesOn(r, d) && existedOn(r, d) && !isDone(r, key));
+      if (!items.length) continue;
+
+      const group = document.createElement("div");
+      group.className = "day-group";
+      const h = document.createElement("h3");
+      h.textContent = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+      const ul = document.createElement("ul");
+      items.forEach(r => ul.appendChild(createRoutineItem(r, false, key)));
+      group.append(h, ul);
+      wrap.appendChild(group);
+    }
+
+    if (!wrap.children.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "Nenhuma rotina pendente nos últimos 7 dias.";
+      wrap.appendChild(p);
+    }
+  }
+
+  function renderUpcoming() {
+    const wrap = $("upcomingList");
+    wrap.replaceChildren();
+
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+
+    // Apenas a próxima ocorrência de cada rotina (procura até 62 dias à frente)
+    const byDay = new Map();
+    state.routines.forEach(r => {
+      for (let offset = 1; offset <= 62; offset++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + offset);
+        if (appliesOn(r, d)) {
+          const key = todayKey(d);
+          if (!byDay.has(key)) byDay.set(key, { date: d, items: [] });
+          byDay.get(key).items.push(r);
+          break;
+        }
+      }
+    });
+
+    [...byDay.keys()].sort().forEach(key => {
+      const { date, items } = byDay.get(key);
+
+      const group = document.createElement("div");
+      group.className = "day-group";
+
+      const h = document.createElement("h3");
+      h.textContent = date.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+      const ul = document.createElement("ul");
+      items.forEach(r => ul.appendChild(createRoutineItem(r, isDone(r, key), key)));
+
+      group.append(h, ul);
+      wrap.appendChild(group);
+    });
+
+    if (!wrap.children.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "Nenhuma rotina nos próximos dias.";
+      wrap.appendChild(p);
+    }
+  }
+
+  function createRoutineItem(r, done, key = todayKey()) {
+    const li = document.createElement("li");
+    li.className = "item" + (done ? " done" : "") + (key > todayKey() ? " future" : "");
+
+    const check = document.createElement("button");
+    check.className = "check";
+    check.type = "button";
+    check.setAttribute("aria-label", done ? "Desmarcar" : "Marcar como feita");
+    check.innerHTML = icons.check;
+    check.addEventListener("click", () => toggleRoutine(r.id, key));
+
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = r.text;
+    title.addEventListener("dblclick", () => inlineEdit(title, r.text, v => { r.text = v; persist(); }));
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = describeRoutine(r);
+
+    const body = document.createElement("div");
+    body.className = "body";
+    body.append(title, meta);
+
+    const reason = getJustification(r.id, key);
+    if (reason) {
+      const why = document.createElement("div");
+      why.className = "justification";
+      why.textContent = "Motivo: " + reason;
+      body.appendChild(why);
+      li.classList.add("justified");
+    }
+
+    const canJust = canJustify(r, key);
+    const isOpen = openJustifyId === r.id && openJustifyKey === key;
+
+    let justBtn = null;
+    if (canJust) {
+      justBtn = document.createElement("button");
+      justBtn.className = "justify-btn";
+      justBtn.type = "button";
+      justBtn.textContent = reason ? "Alterar" : "Justificar";
+      justBtn.setAttribute("aria-label", reason ? "Alterar justificativa" : "Justificar");
+      justBtn.addEventListener("click", () => (isOpen ? closeJustify() : openJustify(r, key)));
+    }
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "icon-btn del";
+    delBtn.type = "button";
+    delBtn.setAttribute("aria-label", "Excluir rotina");
+    delBtn.innerHTML = icons.trash;
+    delBtn.addEventListener("click", () => {
+      li.classList.add("removing");
+      setTimeout(() => {
+        sounds.remove();
+        state.routines = state.routines.filter(x => x.id !== r.id);
+        persist();
+        renderRoutine();
+      }, 200);
+    });
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "icon-btn";
+    editBtn.type = "button";
+    editBtn.setAttribute("aria-label", "Editar rotina");
+    editBtn.innerHTML = icons.edit;
+    editBtn.addEventListener("click", () => fillRoutineForm(r));
+
+    li.append(check, body);
+    if (justBtn) li.appendChild(justBtn);
+    li.append(editBtn, delBtn);
+    if (canJust && isOpen) li.appendChild(buildJustifyForm(r, key));
+    return li;
+  }
+
+  // ---------- Formulário de rotina ----------
+  function fillRoutineOptions() {
+    $("weeklyBox").innerHTML = DAYS.map((d, i) =>
+      `<label><input type="checkbox" value="${i}"> ${d}</label>`
+    ).join("");
+
+    $("monthNth").innerHTML = ORDINALS.map((o, i) =>
+      `<option value="${i + 1}">${o}</option>`
+    ).join("");
+
+    $("monthWeekday").innerHTML = WEEKDAYS.map((w, i) =>
+      `<option value="${i}">${w}</option>`
+    ).join("");
+  }
+
+  function updateRoutineForm() {
+    const freq = $("routineFreq").value;
+    const mode = $("monthMode").value;
+    $("weeklyBox").hidden = freq !== "weekly";
+    $("monthlyBox").hidden = freq !== "monthly";
+    $("monthDayBox").hidden = mode !== "day";
+    $("monthNthBox").hidden = mode !== "nth";
+  }
+
+  let editingRoutineId = null;
+
+  function fillRoutineForm(r) {
+    editingRoutineId = r.id;
+    $("routineText").value = r.text;
+    $("routineFreq").value = r.freq;
+    document.querySelectorAll("#weeklyBox input").forEach(i => {
+      i.checked = r.freq === "weekly" && r.days.includes(Number(i.value));
+    });
+    if (r.freq === "monthly") {
+      $("monthMode").value = r.mode;
+      if (r.mode === "day") {
+        $("monthDay").value = r.day;
+      } else {
+        $("monthNth").value = r.nth;
+        $("monthWeekday").value = r.weekday;
+      }
+    }
+    $("routineSubmit").textContent = "Salvar alterações";
+    $("routineCancel").hidden = false;
+    updateRoutineForm();
+    $("routineForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("routineText").focus();
+  }
+
+  function resetRoutineForm() {
+    editingRoutineId = null;
+    $("routineForm").reset();
+    $("routineFreq").value = "daily";
+    $("routineSubmit").textContent = "Adicionar rotina";
+    $("routineCancel").hidden = true;
+    updateRoutineForm();
+  }
+
+  $("routineCancel").addEventListener("click", resetRoutineForm);
+  $("routineFreq").addEventListener("change", updateRoutineForm);
+  $("monthMode").addEventListener("change", updateRoutineForm);
+
+  $("routineForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = $("routineText").value.trim();
+    if (!text) return;
+
+    const freq = $("routineFreq").value;
+    const existing = editingRoutineId ? state.routines.find(x => x.id === editingRoutineId) : null;
+    const routine = {
+      id: existing ? existing.id : newId(),
+      text,
+      freq,
+      createdAt: existing ? existing.createdAt : Date.now()
+    };
+
+    if (freq === "weekly") {
+      routine.days = [...$("weeklyBox").querySelectorAll("input:checked")].map(i => Number(i.value));
+      if (!routine.days.length) {
+        showNotice("Escolha pelo menos um dia da semana.");
+        return;
+      }
+    }
+
+    if (freq === "monthly") {
+      if ($("monthMode").value === "day") {
+        const day = Number($("monthDay").value);
+        if (!Number.isInteger(day) || day < 1 || day > 31) {
+          showNotice("Informe um dia do mês entre 1 e 31.");
+          return;
+        }
+        routine.mode = "day";
+        routine.day = day;
+      } else {
+        routine.mode = "nth";
+        routine.nth = Number($("monthNth").value);
+        routine.weekday = Number($("monthWeekday").value);
+      }
+    }
+
+    if (existing) {
+      state.routines[state.routines.indexOf(existing)] = routine;
+    } else {
+      state.routines.push(routine);
+    }
+    persist();
+    resetRoutineForm();
+    renderRoutine();
+  });
+
+  // ---------- Eventos gerais ----------
+  $("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = $("newTask").value.trim();
+    if (!text) return;
+    state.tasks.unshift({ id: newId(), text, done: false, createdAt: Date.now() });
+    sounds.add();
+    persist();
+    $("newTask").value = "";
+    filter = "all";
+    document.querySelectorAll(".filters button").forEach(b => {
+      b.classList.toggle("active", b.dataset.filter === "all");
+    });
+    renderTasks();
+    $("newTask").focus();
+  });
+
+  document.querySelector(".filters").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-filter]");
+    if (!btn) return;
+    filter = btn.dataset.filter;
+    document.querySelectorAll(".filters button").forEach(b => {
+      b.classList.toggle("active", b === btn);
+    });
+    renderTasks();
+  });
+
+  document.querySelector(".tabs").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-tab]");
+    if (btn && !btn.disabled) showTab(btn.dataset.tab);
+  });
+
+  // ---------- Aba Hábitos ----------
+  const HABIT_ICONS = ["💧", "🏃", "📚", "🍬", "🚭", "🧘", "💪", "✏️", "🎯", "🥗", "😴", "🧠", "🎵", "💰", "🚫"];
+  const WEEK_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+  let editingHabitId = null;
+
+  if (!Array.isArray(state.habits)) state.habits = [];
+  if (!state.habitLog || typeof state.habitLog !== "object") state.habitLog = {};
+
+  // Hábito sem "days" aparece todos os dias
+  function appliesHabit(h, d) {
+    return !h.days || h.days.includes(d.getDay());
+  }
+
+  function startOfToday() {
+    const t = new Date();
+    t.setHours(0, 0, 0, 0);
+    return t;
+  }
+
+  // "done": marcado em verde
+  // "fail": dia passado, aplicável, após a criação e sem verde (vermelho automático)
+  // "pending": hoje, dia futuro, dia em que o hábito não se aplica ou antes da criação
+  function habitStatus(h, d) {
+    if ((state.habitLog[todayKey(d)] || {})[h.id] === "done") return "done";
+    if (h.goal || d >= startOfToday() || !appliesHabit(h, d)) return "pending";
+    const created = new Date(h.createdAt);
+    created.setHours(0, 0, 0, 0);
+    if (d < created) return "pending";
+    return "fail";
+  }
+
+  // Toque: só marca ou desmarca o verde
+  function toggleHabit(h, d) {
+    const key = todayKey(d);
+    const wasComplete = weekComplete(h);
+    const day = state.habitLog[key] || (state.habitLog[key] = {});
+    if (day[h.id] === "done") {
+      delete day[h.id];
+      sounds.uncheck();
+    } else {
+      day[h.id] = "done";
+      sounds.check();
+    }
+    persist();
+    if (!wasComplete && weekComplete(h)) setTimeout(sounds.goal, 150);
+    renderHabits();
+  }
+
+  // Dias seguidos feitos até hoje, pulando dias em que o hábito não se aplica
+  // Quantos dias marcados em verde na semana que começa em "monday"
+  function weekDoneCount(h, monday) {
+    let n = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      if ((state.habitLog[todayKey(d)] || {})[h.id] === "done") n++;
+    }
+    return n;
+  }
+
+  // Semanas seguidas com a meta batida; a semana atual não quebra enquanto está em andamento
+  function weekStreak(h) {
+    const monday = currentWeek()[0];
+    let count = 0;
+    for (let w = 0; w < 104; w++) {
+      const start = new Date(monday);
+      start.setDate(monday.getDate() - 7 * w);
+      if (weekDoneCount(h, start) >= h.goal) count++;
+      else if (w > 0) break;
+    }
+    return count;
+  }
+
+  function habitStreak(h) {
+    if (h.goal) return weekStreak(h);
+    let count = 0;
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    for (let i = 0; i < 730; i++) {
+      if (appliesHabit(h, d)) {
+        const s = habitStatus(h, d);
+        if (s === "done") count++;
+        else if (!(i === 0 && s === "pending")) break;
+      }
+      d.setDate(d.getDate() - 1);
+    }
+    return count;
+  }
+
+  // Semana atual, de segunda a domingo
+  function currentWeek() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      return d;
+    });
+  }
+
+  // Semana concluída: meta batida (X por semana) ou todos os dias aplicáveis feitos
+  function weekComplete(h) {
+    const week = currentWeek();
+    if (h.goal) return weekDoneCount(h, week[0]) >= h.goal;
+    const created = new Date(h.createdAt);
+    created.setHours(0, 0, 0, 0);
+    const days = week.filter(d => appliesHabit(h, d) && d >= created);
+    return days.length > 0 && days.every(d => (state.habitLog[todayKey(d)] || {})[h.id] === "done");
+  }
+
+  function renderHabits() {
+    const list = $("habitList");
+    list.replaceChildren();
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayK = todayKey(today);
+    const week = currentWeek();
+
+    state.habits.forEach(h => {
+      const li = document.createElement("li");
+      li.className = "habit-card" + (weekComplete(h) ? " week-done" : "");
+
+      const head = document.createElement("div");
+      head.className = "habit-head";
+
+      const icon = document.createElement("span");
+      icon.className = "habit-icon";
+      icon.textContent = h.icon;
+
+      const title = document.createElement("div");
+      title.className = "title";
+      title.textContent = h.text;
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = (h.type === "good" ? "Quero ter" : "Quero evitar") + " · " +
+        (h.goal ? `${h.goal} ${h.goal === 1 ? "dia" : "dias"} por semana` :
+          h.days ? h.days.map(i => DAYS[i]).join(", ") : "Todos os dias");
+
+      const body = document.createElement("div");
+      body.className = "body";
+      body.append(title, meta);
+
+      const n = habitStreak(h);
+      const streak = document.createElement("span");
+      streak.className = "habit-streak";
+      const unit = h.goal ? (n === 1 ? "semana" : "semanas") : (n === 1 ? "dia" : "dias");
+      streak.textContent = n ? `🔥 ${n} ${unit}` : "Sem sequência";
+
+      const editBtn = document.createElement("button");
+      editBtn.className = "icon-btn";
+      editBtn.type = "button";
+      editBtn.setAttribute("aria-label", "Editar hábito");
+      editBtn.innerHTML = icons.edit;
+      editBtn.addEventListener("click", () => fillHabitForm(h));
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "icon-btn del";
+      delBtn.type = "button";
+      delBtn.setAttribute("aria-label", "Excluir hábito");
+      delBtn.innerHTML = icons.trash;
+      delBtn.addEventListener("click", () => {
+        li.classList.add("removing");
+        setTimeout(() => {
+          sounds.remove();
+          state.habits = state.habits.filter(x => x.id !== h.id);
+          persist();
+          renderHabits();
+        }, 200);
+      });
+
+      head.append(icon, body, streak, editBtn, delBtn);
+
+      const row = document.createElement("div");
+      row.className = "week";
+
+      week.forEach((d, i) => {
+        const key = todayKey(d);
+        const isFuture = d > today;
+        const applies = appliesHabit(h, d);
+        const status = habitStatus(h, d);
+
+        const cell = document.createElement("div");
+        cell.className = "day" +
+          (key === todayK ? " today" : "") +
+          (isFuture ? " future" : "") +
+          (!applies ? " na" : "") +
+          (status !== "pending" ? " " + status : "");
+
+        const label = document.createElement("span");
+        label.textContent = WEEK_LABELS[i];
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("aria-label", `${WEEK_LABELS[i]} ${d.getDate()}`);
+        btn.innerHTML = status === "done" ? icons.check : status === "fail" ? icons.x : "";
+        btn.disabled = isFuture || !applies;
+        btn.addEventListener("click", () => toggleHabit(h, d));
+
+        cell.append(label, btn);
+        row.appendChild(cell);
+      });
+
+      if (h.goal) {
+        const done = weekDoneCount(h, week[0]);
+        const prog = document.createElement("div");
+        const txt = document.createElement("p");
+        txt.className = "progress-text";
+        txt.textContent = `${done} de ${h.goal} nesta semana`;
+        const bar = document.createElement("div");
+        bar.className = "progress";
+        const fill = document.createElement("span");
+        fill.style.width = Math.min(100, done / h.goal * 100) + "%";
+        bar.appendChild(fill);
+        prog.append(txt, bar);
+        li.append(head, prog, row);
+      } else {
+        li.append(head, row);
+      }
+      list.appendChild(li);
+    });
+
+    $("habitEmpty").hidden = state.habits.length > 0;
+  }
+
+  function fillHabitOptions() {
+    $("habitGoal").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n =>
+      `<option value="${n}">${n} ${n === 1 ? "dia" : "dias"} por semana</option>`
+    ).join("");
+    $("habitIcon").innerHTML = HABIT_ICONS.map(i => `<option value="${i}">${i}</option>`).join("");
+    $("habitDaysBox").innerHTML = DAYS.map((d, i) =>
+      `<label><input type="checkbox" value="${i}"> ${d}</label>`
+    ).join("");
+  }
+
+  function updateHabitForm() {
+    const f = $("habitFreq").value;
+    $("habitDaysBox").hidden = f !== "custom";
+    $("habitGoal").hidden = f !== "weekly";
+  }
+
+  function fillHabitForm(h) {
+    editingHabitId = h.id;
+    $("habitText").value = h.text;
+    $("habitType").value = h.type;
+    $("habitIcon").value = h.icon;
+    $("habitFreq").value = h.goal ? "weekly" : h.days ? "custom" : "all";
+    $("habitGoal").value = h.goal || 3;
+    document.querySelectorAll("#habitDaysBox input").forEach(i => {
+      i.checked = !!h.days && h.days.includes(Number(i.value));
+    });
+    $("habitSubmit").textContent = "Salvar alterações";
+    $("habitCancel").hidden = false;
+    updateHabitForm();
+    $("habitForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("habitText").focus();
+  }
+
+  function resetHabitForm() {
+    editingHabitId = null;
+    $("habitForm").reset();
+    $("habitFreq").value = "all";
+    $("habitSubmit").textContent = "Adicionar hábito";
+    $("habitCancel").hidden = true;
+    updateHabitForm();
+  }
+
+  $("habitFreq").addEventListener("change", updateHabitForm);
+  $("habitCancel").addEventListener("click", resetHabitForm);
+
+  $("habitForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = $("habitText").value.trim();
+    if (!text) return;
+
+    const existing = editingHabitId ? state.habits.find(x => x.id === editingHabitId) : null;
+    const habit = {
+      id: existing ? existing.id : newId(),
+      text,
+      type: $("habitType").value,
+      icon: $("habitIcon").value,
+      createdAt: existing ? existing.createdAt : Date.now()
+    };
+
+    if ($("habitFreq").value === "weekly") {
+      habit.goal = Number($("habitGoal").value);
+    }
+
+    if ($("habitFreq").value === "custom") {
+      habit.days = [...document.querySelectorAll("#habitDaysBox input:checked")].map(i => Number(i.value));
+      if (!habit.days.length) {
+        showNotice("Escolha pelo menos um dia da semana.");
+        return;
+      }
+    }
+
+    if (existing) state.habits[state.habits.indexOf(existing)] = habit;
+    else state.habits.push(habit);
+
+    persist();
+    resetHabitForm();
+    renderHabits();
+  });
+
+  fillHabitOptions();
+
+  // ---------- Sons ----------
+  // Sons curtos gerados pelo próprio navegador, sem arquivos externos
+  let audioCtx = null;
+
+  function tone(freqs, { type = "sine", duration = 0.12, gain = 0.07, step = 0.06 } = {}) {
+    if (!config.sound) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      freqs.forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const t = now + i * step;
+        osc.type = type;
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      });
+    } catch {}
+  }
+
+  const sounds = {
+    check: () => tone([660, 990], { duration: 0.12, step: 0.06 }),
+    uncheck: () => tone([520, 390], { duration: 0.1, step: 0.05 }),
+    add: () => tone([880], { duration: 0.06, gain: 0.05 }),
+    celebrate: () => tone([660, 990, 1320], { duration: 0.18, step: 0.07 }),
+    remove: () => tone([330, 247], { type: "triangle", duration: 0.12, step: 0.05, gain: 0.05 }),
+    goal: () => tone([523, 659, 784, 1046], { duration: 0.25, step: 0.09 }),
+    deny: () => tone([220, 165], { type: "square", duration: 0.2, step: 0.1, gain: 0.04 })
+  };
+
+  // ---------- Opções ----------
+  const CONFIG_KEY = "minhas-tarefas-config";
+  let config = { darkMode: false, sound: true };
+  try {
+    Object.assign(config, JSON.parse(localStorage.getItem(CONFIG_KEY)) || {});
+  } catch {}
+
+  function applyTheme() {
+    document.documentElement.dataset.theme = config.darkMode ? "dark" : "light";
+    $("darkMode").checked = config.darkMode;
+  }
+
+  $("openSettings").addEventListener("click", () => $("settings").showModal());
+  $("closeSettings").addEventListener("click", () => $("settings").close());
+  $("soundToggle").checked = config.sound;
+  $("soundToggle").addEventListener("change", e => {
+    config.sound = e.target.checked;
+    try {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    } catch {}
+  });
+  $("darkMode").addEventListener("change", e => {
+    config.darkMode = e.target.checked;
+    try {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    } catch {}
+    applyTheme();
+  });
+
+  applyTheme();
+
+  // ---------- Início ----------
+  fillRoutineOptions();
+  updateRoutineForm();
+  persist();
+  renderAll();
+</script>
+</body>
+</html>
