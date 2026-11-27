@@ -558,6 +558,60 @@
   .reward-side.has-price { padding-top: 36px; }
   .reward-item .icon-btn { padding: 4px; }
 
+  .fab {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--primary), #3b82f6);
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(37, 99, 235, .35), 0 2px 6px rgba(0, 0, 0, .2);
+    transition: transform .15s ease, box-shadow .15s ease;
+    z-index: 40;
+  }
+  .fab svg { width: 26px; height: 26px; display: block; }
+  .fab:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 14px 30px rgba(37, 99, 235, .45), 0 3px 8px rgba(0, 0, 0, .25); }
+  .fab:active { transform: scale(.94); }
+  .fab:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(96, 165, 250, .5), 0 10px 24px rgba(37, 99, 235, .35); }
+  @media (max-width: 640px) {
+    .fab { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  }
+  .item.overdue { border-color: #dc2626; background: rgba(220, 38, 38, .12); }
+  .deadline { font-size: .8rem; }
+  .deadline.overdue { color: #dc2626; font-weight: 700; }
+  .task-desc { white-space: pre-wrap; }
+  dialog.task-dialog {
+    border: none;
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    padding: 20px;
+    width: min(92vw, 460px);
+    max-height: 90vh;
+  }
+  dialog.task-dialog::backdrop { background: rgba(15, 23, 42, .4); }
+  .task-form { display: flex; flex-direction: column; gap: 12px; }
+  .task-form h2 { margin: 0 0 4px; font-size: 1.2rem; }
+  .tf-label { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; color: var(--muted); }
+  .tf-label textarea { resize: vertical; font: inherit; }
+  .task-reward-box { display: flex; flex-direction: column; gap: 8px; padding-left: 26px; }
+  .task-reward-box[hidden] { display: none; }
+
+  .task-footer { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .task-footer .reward-line { font-size: .8rem; }
+  .task-footer .deadline { margin: 0; }
+  .task-progress-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+  .task-progress-row .progress { flex: 1; margin: 0; }
+  .task-progress-count { font-size: .8rem; font-weight: 600; color: var(--muted); min-width: 34px; text-align: right; }
+
+  .dialog-title { margin: 0 0 8px; font-size: 1.2rem; }
+  dialog.task-dialog .routine-form { background: none; border: none; box-shadow: none; padding: 0; margin: 0; }
+
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(-6px); }
     to { opacity: 1; transform: none; }
@@ -590,23 +644,49 @@
 
   <p class="notice" id="notice" hidden></p>
 
+  <!-- ===== Diálogo de tarefa ===== -->
+  <dialog id="taskDialog" class="task-dialog">
+    <form id="taskForm" class="task-form">
+      <h2 id="taskDialogTitle">Nova tarefa</h2>
+      <label class="tf-label">Nome
+        <input type="text" id="tfName" class="field" maxlength="200" autocomplete="off" required>
+      </label>
+      <label class="tf-label">Descrição
+        <textarea id="tfDesc" class="field" rows="3" maxlength="1000"></textarea>
+      </label>
+      <label class="tf-label">Prazo
+        <div class="row">
+          <input type="date" id="tfDeadline" class="field">
+          <button type="button" class="justify-btn" id="tfClearDeadline">Sem prazo</button>
+        </div>
+      </label>
+      <label class="reward-toggle"><input type="checkbox" id="tfHasChecklist"><span>Subtarefas</span></label>
+      <div id="tfSubsBox" class="task-reward-box" hidden></div>
+      <label class="reward-toggle"><input type="checkbox" id="tfHasReward"><span>Tem recompensa</span></label>
+      <div id="tfRewardBox" class="task-reward-box" hidden></div>
+      <div class="row">
+        <button type="submit" class="btn-primary" style="padding:12px;flex:1">Salvar</button>
+        <button type="button" class="justify-btn" id="tfCancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ===== Aba Tarefas ===== -->
   <section id="viewTasks">
-    <form class="row" id="addForm" style="margin-bottom:20px">
-      <input type="text" id="newTask" placeholder="O que você precisa fazer?" maxlength="200" autocomplete="off" required>
-      <button type="submit" class="btn-primary" style="padding:14px 22px">Adicionar</button>
-    </form>
-
     <div class="toolbar">
       <span id="counter"></span>
       <div class="filters">
         <button type="button" data-filter="all" class="active">Todas</button>
         <button type="button" data-filter="pending">Pendentes</button>
         <button type="button" data-filter="done">Concluídas</button>
+        <button type="button" data-filter="deadline">Com prazo</button>
       </div>
     </div>
 
     <ul id="taskList"></ul>
+    <button type="button" class="fab" id="addTaskBtn" aria-label="Nova tarefa" title="Nova tarefa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
     <p class="empty" id="taskEmpty" hidden>Nenhuma tarefa por aqui.</p>
   </section>
 
@@ -618,8 +698,10 @@
       <div class="progress"><span id="progressBar"></span></div>
     </div>
 
+    <dialog id="routineDialog" class="task-dialog">
     <form class="routine-form" id="routineForm">
-      <input type="text" id="routineText" class="field" placeholder="Nome da rotina, ex.: Beber água" maxlength="200" required>
+      <h2 id="routineDialogTitle" class="dialog-title">Nova rotina</h2>
+      <input type="text" id="routineText" class="field" placeholder="Nome da rotina, ex.: Estudar 30 min" maxlength="200" required>
 
       <div class="row">
         <select id="routineFreq" class="field">
@@ -648,9 +730,10 @@
 
       <div class="row">
         <button type="submit" id="routineSubmit" class="btn-primary" style="padding:12px;flex:1">Adicionar rotina</button>
-        <button type="button" id="routineCancel" class="icon-btn" style="padding:12px" hidden>Cancelar</button>
+        <button type="button" id="routineCancel" class="justify-btn" style="padding:12px">Cancelar</button>
       </div>
     </form>
+    </dialog>
 
     <ul id="routineList"></ul>
     <p class="empty" id="routineEmpty" hidden>Nenhuma rotina para hoje.</p>
@@ -664,6 +747,9 @@
       <summary>Próximas rotinas</summary>
       <div id="upcomingList"></div>
     </details>
+      <button type="button" class="fab" id="addRoutineBtn" aria-label="Nova rotina" title="Nova rotina">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
   </section>
 
   <!-- ===== Aba Recompensas ===== -->
@@ -678,7 +764,9 @@
 
   <!-- ===== Aba Hábitos ===== -->
   <section id="viewHabits" hidden>
+    <dialog id="habitDialog" class="task-dialog">
     <form class="routine-form" id="habitForm">
+      <h2 id="habitDialogTitle" class="dialog-title">Novo hábito</h2>
       <input type="text" id="habitText" class="field" placeholder="Nome do hábito, ex.: Beber água" maxlength="200" required>
 
       <div class="row">
@@ -702,12 +790,16 @@
 
       <div class="row">
         <button type="submit" id="habitSubmit" class="btn-primary" style="padding:12px;flex:1">Adicionar hábito</button>
-        <button type="button" id="habitCancel" class="icon-btn" style="padding:12px" hidden>Cancelar</button>
+        <button type="button" id="habitCancel" class="justify-btn" style="padding:12px">Cancelar</button>
       </div>
     </form>
+    </dialog>
 
     <ul id="habitList"></ul>
     <p class="empty" id="habitEmpty" hidden>Nenhum hábito cadastrado ainda.</p>
+      <button type="button" class="fab" id="addHabitBtn" aria-label="Novo hábito" title="Novo hábito">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
   </section>
 </div>
 
@@ -883,6 +975,7 @@
 
   // ---------- Aba Tarefas ----------
   function visibleTasks() {
+    if (filter === "deadline") return state.tasks.filter(t => t.deadline);
     if (filter === "pending") return state.tasks.filter(t => !t.done);
     if (filter === "done") return state.tasks.filter(t => t.done);
     return state.tasks;
@@ -922,14 +1015,13 @@
     }
   }
 
-  function buildChecklist(task) {
+  // Subtarefas no card (expandido): só marcar como feita. Edição fica no diálogo.
+  function buildSubtaskToggles(task) {
     const box = document.createElement("div");
     box.className = "checklist";
-
-    (task.subtasks || []).forEach(sub => {
+    task.subtasks.forEach(sub => {
       const row = document.createElement("div");
       row.className = "sub" + (sub.done ? " done" : "");
-
       const cb = document.createElement("button");
       cb.className = "check small";
       cb.type = "button";
@@ -938,83 +1030,59 @@
       cb.addEventListener("click", () => {
         sub.done = !sub.done;
         if (!sub.done) sounds.uncheck();
-        else if (task.subtasks.every(s => s.done)) sounds.celebrate();
+        else if (task.subtasks.every(x => x.done)) sounds.celebrate();
         else sounds.check();
         syncTask(task);
         persist();
         renderTasks();
       });
-
       const txt = document.createElement("span");
       txt.className = "title";
       txt.textContent = sub.text;
-      txt.addEventListener("dblclick", () => inlineEdit(txt, sub.text, v => { sub.text = v; persist(); }));
-
-      const del = document.createElement("button");
-      del.className = "icon-btn del";
-      del.type = "button";
-      del.setAttribute("aria-label", "Excluir subtarefa");
-      del.innerHTML = icons.trash;
-      del.addEventListener("click", () => {
-        sounds.remove();
-        task.subtasks = task.subtasks.filter(s => s.id !== sub.id);
-        syncTask(task);
-        persist();
-        renderTasks();
-      });
-
-      const editSub = document.createElement("button");
-      editSub.className = "icon-btn";
-      editSub.type = "button";
-      editSub.setAttribute("aria-label", "Editar subtarefa");
-      editSub.innerHTML = icons.edit;
-      editSub.addEventListener("click", () => inlineEdit(txt, sub.text, v => { sub.text = v; persist(); }));
-
-      row.append(cb, txt, editSub, del);
+      row.append(cb, txt);
       box.appendChild(row);
     });
-
-    const form = document.createElement("form");
-    form.className = "sub-form";
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "sub-input";
-    input.placeholder = "Nova subtarefa";
-    input.maxLength = 200;
-
-    const add = document.createElement("button");
-    add.type = "submit";
-    add.className = "btn-primary small-btn";
-    add.textContent = "Adicionar";
-
-    form.append(input, add);
-    form.addEventListener("submit", e => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      task.subtasks = task.subtasks || [];
-      task.subtasks.push({ id: newId(), text, done: false });
-      syncTask(task);
-      persist();
-      focusSubTask = task.id;
-      renderTasks();
-    });
-
-    box.appendChild(form);
-
-    // Mantém o cursor no campo para adicionar várias subtarefas seguidas
-    if (focusSubTask === task.id) {
-      focusSubTask = null;
-      setTimeout(() => input.focus(), 0);
-    }
-
     return box;
+  }
+
+  const expandedTasks = new Set();
+
+  // Clique fora dos cards (no espaço lateral) recolhe os expandidos.
+  // Cliques dentro de outro card, ou no diálogo, mantêm como está.
+  // Usa o caminho do evento: se o card foi redesenhado durante o clique,
+  // o alvo já não está na página, mas o caminho original continua válido.
+  document.addEventListener("click", e => {
+    if (!expandedTasks.size) return;
+    const path = e.composedPath();
+    if (path.some(n => n.nodeType === 1 && n.classList && n.classList.contains("task-card"))) return;
+    if (path.some(n => n.nodeName === "DIALOG")) return;
+    expandedTasks.clear();
+    renderTasks();
+  });
+
+  function isOverdue(task) {
+    return !!task.deadline && !task.done && task.deadline < todayKey();
+  }
+
+  function hasChecklistOn(task) {
+    return !!(task.hasChecklist || (task.subtasks && task.subtasks.length));
+  }
+
+  function formatDeadline(d) {
+    const [y, m, day] = d.split("-");
+    return `${day}/${m}/${y}`;
+  }
+
+  function abbreviate(text) {
+    return text.length > 60 ? text.slice(0, 60).trimEnd() + "…" : text;
   }
 
   function createTaskItem(task) {
     const li = document.createElement("li");
-    li.className = "item" + (task.done ? " done" : "");
+    const overdue = isOverdue(task);
+    const expanded = expandedTasks.has(task.id);
+    li.className = "item task-card" + (task.done ? " done" : "") + (overdue ? " overdue" : "");
+    li.dataset.taskId = task.id;
 
     const check = document.createElement("button");
     check.className = "check";
@@ -1032,21 +1100,67 @@
       renderTasks();
     });
 
+    const body = document.createElement("div");
+    body.className = "body";
+
     const title = document.createElement("span");
     title.className = "title";
     title.textContent = task.text;
     title.addEventListener("dblclick", () => inlineEdit(title, task.text, v => { task.text = v; persist(); }));
-
-    const body = document.createElement("div");
-    body.className = "body";
     body.appendChild(title);
+
+    // Barra de progresso das subtarefas, logo abaixo do título
+    if (task.subtasks && task.subtasks.length) {
+      const doneCount = task.subtasks.filter(x => x.done).length;
+      const bar = document.createElement("div");
+      bar.className = "progress task-progress";
+      const fill = document.createElement("span");
+      fill.style.width = (doneCount / task.subtasks.length * 100) + "%";
+      bar.appendChild(fill);
+      const row = document.createElement("div");
+      row.className = "task-progress-row";
+      const count = document.createElement("span");
+      count.className = "task-progress-count";
+      count.textContent = `${doneCount}/${task.subtasks.length}`;
+      row.append(bar, count);
+      body.appendChild(row);
+    }
+
+    if (task.description) {
+      const desc = document.createElement("div");
+      desc.className = "meta task-desc";
+      desc.textContent = expanded ? task.description : abbreviate(task.description);
+      body.appendChild(desc);
+    }
+
+    // Canto inferior direito: recompensa e depois prazo
+    const footer = document.createElement("div");
+    footer.className = "task-footer";
+
+    const reward = task.hasReward ? rewardById(task.rewardId) : null;
+    if (reward) {
+      const line = document.createElement("div");
+      line.className = "reward-line";
+      const q = task.rewardQty || 1;
+      line.textContent = rewardIconText(reward) + " " + reward.text + (q > 1 ? " × " + q : "");
+      footer.appendChild(line);
+    }
+
+    if (task.deadline) {
+      const dl = document.createElement("div");
+      dl.className = "meta deadline" + (overdue ? " overdue" : "");
+      dl.textContent = (overdue ? "Atrasada · " : "Prazo: ") + formatDeadline(task.deadline);
+      footer.appendChild(dl);
+    }
+
+    if (footer.children.length) body.appendChild(footer);
 
     const editBtn = document.createElement("button");
     editBtn.className = "icon-btn";
     editBtn.type = "button";
     editBtn.setAttribute("aria-label", "Editar tarefa");
     editBtn.innerHTML = icons.edit;
-    editBtn.addEventListener("click", () => inlineEdit(title, task.text, v => { task.text = v; persist(); }));
+    editBtn.addEventListener("click", () => openTaskDialog(task));
 
     const delBtn = document.createElement("button");
     delBtn.className = "icon-btn del";
@@ -1063,42 +1177,220 @@
       }, 200);
     });
 
-    if (task.subtasks && task.subtasks.length) {
-      const progress = document.createElement("div");
-      progress.className = "meta";
-      const doneSub = task.subtasks.filter(s => s.done).length;
-      progress.textContent = `Checklist: ${doneSub} de ${task.subtasks.length}`;
-      progress.style.cursor = "pointer";
-      progress.addEventListener("click", () => listBtn.click());
-      body.appendChild(progress);
+    li.append(check, body, editBtn, delBtn);
 
-      const bar = document.createElement("div");
-      bar.className = "progress task-progress";
-      bar.style.cursor = "pointer";
-      const fill = document.createElement("span");
-      fill.style.width = (doneSub / task.subtasks.length * 100) + "%";
-      bar.appendChild(fill);
-      bar.addEventListener("click", () => listBtn.click());
-      body.appendChild(bar);
-    }
+    if (expanded && task.subtasks && task.subtasks.length) li.appendChild(buildSubtaskToggles(task));
 
-    const listBtn = document.createElement("button");
-    listBtn.className = "icon-btn";
-    listBtn.type = "button";
-    listBtn.setAttribute("aria-label", "Abrir checklist");
-    listBtn.innerHTML = icons.list;
-    listBtn.addEventListener("click", () => {
-      if (openChecklists.has(task.id)) openChecklists.delete(task.id);
-      else openChecklists.add(task.id);
+    // Toque no card expande ou recolhe (botões e checklist não contam)
+    li.addEventListener("click", e => {
+      if (e.target.closest("button, input, label, textarea, select, .checklist")) return;
+      if (expanded) expandedTasks.delete(task.id);
+      else expandedTasks.add(task.id);
       renderTasks();
     });
 
-    li.dataset.taskId = task.id;
-    li.append(check, body, listBtn, editBtn, delBtn);
-    li.appendChild(buildRewardBlock(task));
-    if (openChecklists.has(task.id)) li.appendChild(buildChecklist(task));
     return li;
   }
+
+  // ---------- Diálogo de tarefa (criar e editar) ----------
+  let editingTaskId = null;
+  let tfRef = null; // controles da recompensa dentro do diálogo
+  let tfSubs = []; // subtarefas em edição no diálogo
+
+  function openTaskDialog(task) {
+    editingTaskId = task ? task.id : null;
+    $("taskDialogTitle").textContent = task ? "Editar tarefa" : "Nova tarefa";
+    $("tfName").value = task ? task.text : "";
+    $("tfDesc").value = task ? (task.description || "") : "";
+    $("tfDeadline").value = task && task.deadline ? task.deadline : "";
+    $("tfHasChecklist").checked = !!(task && hasChecklistOn(task));
+    tfSubs = task && task.subtasks ? task.subtasks.map(s => ({ ...s })) : [];
+    $("tfHasReward").checked = !!(task && task.hasReward);
+    renderTfReward(task);
+    renderTfSubs();
+    $("taskDialog").showModal();
+    setTimeout(() => $("tfName").focus(), 0);
+  }
+
+  function renderTfReward(task) {
+    const box = $("tfRewardBox");
+    box.replaceChildren();
+    box.hidden = !$("tfHasReward").checked;
+    if (box.hidden) { tfRef = null; return; }
+
+    const select = document.createElement("select");
+    select.className = "field";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Escolha uma recompensa";
+    select.appendChild(placeholder);
+    [...state.rewards]
+      .sort((a, b) => a.text.localeCompare(b.text, "pt-BR"))
+      .forEach(rw => {
+        const o = document.createElement("option");
+        o.value = rw.id;
+        o.textContent = rewardIconText(rw) + " " + rw.text;
+        select.appendChild(o);
+      });
+    const other = document.createElement("option");
+    other.value = OTHER_REWARD;
+    other.textContent = "Nova recompensa...";
+    select.appendChild(other);
+    if (task && task.rewardId && rewardById(task.rewardId)) select.value = task.rewardId;
+
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "field";
+    nameInput.placeholder = "Nome da recompensa, ex.: Assistir um episódio";
+    nameInput.maxLength = 120;
+
+    const qtyRow = document.createElement("div");
+    qtyRow.className = "row";
+    const qtyLabel = document.createElement("span");
+    qtyLabel.textContent = "Quantidade";
+    const qty = document.createElement("input");
+    qty.type = "number";
+    qty.min = "1";
+    qty.max = "999";
+    qty.className = "field qty-input";
+    qty.value = task && task.rewardQty ? task.rewardQty : 1;
+    qtyRow.append(qtyLabel, qty);
+
+    const buy = buildBuyOptions({});
+    nameInput.hidden = select.value !== OTHER_REWARD;
+    buy.el.hidden = nameInput.hidden;
+    select.addEventListener("change", () => {
+      nameInput.hidden = select.value !== OTHER_REWARD;
+      buy.el.hidden = nameInput.hidden;
+      if (!nameInput.hidden) nameInput.focus();
+    });
+
+    box.append(select, nameInput, buy.el, qtyRow);
+    tfRef = { select, nameInput, qty, buy };
+  }
+
+  function renderTfSubs() {
+    const box = $("tfSubsBox");
+    box.replaceChildren();
+    box.hidden = !$("tfHasChecklist").checked;
+    if (box.hidden) return;
+
+    tfSubs.forEach(sub => {
+      const row = document.createElement("div");
+      row.className = "sub";
+      const txt = document.createElement("span");
+      txt.className = "title";
+      txt.textContent = sub.text;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "icon-btn del";
+      del.setAttribute("aria-label", "Remover subtarefa");
+      del.innerHTML = icons.trash;
+      del.addEventListener("click", () => {
+        tfSubs = tfSubs.filter(x => x.id !== sub.id);
+        renderTfSubs();
+      });
+      row.append(txt, del);
+      box.appendChild(row);
+    });
+
+    const addRow = document.createElement("div");
+    addRow.className = "sub-form";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "sub-input";
+    input.placeholder = "Nova subtarefa";
+    input.maxLength = 200;
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn-primary small-btn";
+    add.textContent = "Adicionar";
+    const addSub = () => {
+      const text = input.value.trim();
+      if (!text) return;
+      tfSubs.push({ id: newId(), text, done: false });
+      renderTfSubs();
+      const next = $("tfSubsBox").querySelector(".sub-input");
+      if (next) next.focus();
+    };
+    add.addEventListener("click", addSub);
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); addSub(); }
+    });
+    addRow.append(input, add);
+    box.appendChild(addRow);
+  }
+
+  $("tfHasChecklist").addEventListener("change", renderTfSubs);
+
+  $("tfHasReward").addEventListener("change", () => {
+    const task = editingTaskId ? state.tasks.find(t => t.id === editingTaskId) : null;
+    renderTfReward(task);
+  });
+
+  $("tfClearDeadline").addEventListener("click", () => { $("tfDeadline").value = ""; });
+  $("tfCancel").addEventListener("click", () => $("taskDialog").close());
+
+  $("taskForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = $("tfName").value.trim();
+    if (!text) return;
+
+    const hasReward = $("tfHasReward").checked;
+    let rewardId = null;
+    let rewardQty = 1;
+    if (hasReward && tfRef) {
+      const sel = tfRef.select.value;
+      if (sel === OTHER_REWARD) {
+        const name = tfRef.nameInput.value.trim();
+        if (!name) { showNotice("Escreva o nome da recompensa."); return; }
+        const existing = state.rewards.find(rw => rw.text.toLowerCase() === name.toLowerCase());
+        if (existing) {
+          rewardId = existing.id;
+        } else {
+          rewardId = newId();
+          state.rewards.push({ id: rewardId, text: name, qty: 0, ...tfRef.buy.get() });
+        }
+      } else if (sel) {
+        rewardId = sel;
+      }
+      if (!rewardId) { showNotice("Escolha uma recompensa ou crie uma nova."); return; }
+      rewardQty = Math.max(1, parseInt(tfRef.qty.value, 10) || 1);
+    }
+
+    const fields = {
+      text,
+      description: $("tfDesc").value.trim(),
+      deadline: $("tfDeadline").value || null,
+      hasChecklist: $("tfHasChecklist").checked,
+      subtasks: $("tfHasChecklist").checked ? tfSubs : [],
+      hasReward,
+      rewardId: hasReward ? rewardId : null,
+      rewardQty: hasReward ? rewardQty : 1
+    };
+
+    if (editingTaskId) {
+      const task = state.tasks.find(t => t.id === editingTaskId);
+      if (task) {
+        const rewardChanged = task.hasReward !== fields.hasReward
+          || task.rewardId !== fields.rewardId
+          || (task.rewardQty || 1) !== fields.rewardQty;
+        if (rewardChanged) ungrantTask(task);
+        Object.assign(task, fields);
+        syncTask(task);
+        if (rewardChanged) syncTaskReward(task);
+      }
+    } else {
+      const created = { id: newId(), done: false, createdAt: Date.now(), ...fields };
+      syncTask(created);
+      state.tasks.unshift(created);
+      sounds.add();
+    }
+
+    persist();
+    $("taskDialog").close();
+    renderAll();
+  });
 
   // ---------- Recompensas ----------
   function rewardIcon(rw) {
@@ -1265,158 +1557,6 @@
     sounds.check();
     persist();
     renderAll();
-  }
-
-  function buildRewardBlock(task) {
-    const wrap = document.createElement("div");
-    wrap.className = "reward-block";
-
-    const label = document.createElement("label");
-    label.className = "reward-toggle";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = !!task.hasReward;
-    const txt = document.createElement("span");
-    txt.textContent = "Esta tarefa tem recompensa";
-    label.append(box, txt);
-    wrap.appendChild(label);
-
-    box.addEventListener("change", () => {
-      ungrantTask(task);
-      task.hasReward = box.checked;
-      if (!box.checked) {
-        task.rewardId = null;
-        if (rewardEditId === task.id) rewardEditId = null;
-      }
-      syncTaskReward(task);
-      persist();
-      renderTasks();
-    });
-
-    if (!task.hasReward) return wrap;
-
-    const reward = rewardById(task.rewardId);
-    if (reward && rewardEditId !== task.id) {
-      const line = document.createElement("div");
-      line.className = "reward-line";
-      const name = document.createElement("span");
-      const q = task.rewardQty || 1;
-      name.textContent = rewardIconText(reward) + " " + reward.text + (q > 1 ? " × " + q : "");
-      const change = document.createElement("button");
-      change.type = "button";
-      change.className = "justify-btn";
-      change.textContent = "Trocar";
-      change.addEventListener("click", () => { rewardEditId = task.id; renderTasks(); });
-      line.append(name, change);
-      wrap.appendChild(line);
-    } else {
-      wrap.appendChild(buildRewardForm(task));
-    }
-    return wrap;
-  }
-
-  function buildRewardForm(task) {
-    const form = document.createElement("div");
-    form.className = "justify-form";
-    form.style.margin = "0";
-
-    const select = document.createElement("select");
-    select.className = "field";
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Escolha uma recompensa";
-    select.appendChild(placeholder);
-    [...state.rewards]
-      .sort((a, b) => a.text.localeCompare(b.text, "pt-BR"))
-      .forEach(rw => {
-        const o = document.createElement("option");
-        o.value = rw.id;
-        o.textContent = rewardIconText(rw) + " " + rw.text;
-        select.appendChild(o);
-      });
-    const other = document.createElement("option");
-    other.value = OTHER_REWARD;
-    other.textContent = "Nova recompensa...";
-    select.appendChild(other);
-    if (task.rewardId && rewardById(task.rewardId)) select.value = task.rewardId;
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "field";
-    input.placeholder = "Nome da recompensa, ex.: Assistir um episódio";
-    input.maxLength = 120;
-    input.hidden = select.value !== OTHER_REWARD;
-    select.addEventListener("change", () => {
-      input.hidden = select.value !== OTHER_REWARD;
-      if (!input.hidden) input.focus();
-      newBuy.el.hidden = input.hidden;
-    });
-
-    const newBuy = buildBuyOptions({});
-    newBuy.el.hidden = true;
-
-    const qtyRow = document.createElement("div");
-    qtyRow.className = "row";
-    const qtyLabel = document.createElement("span");
-    qtyLabel.textContent = "Quantidade";
-    const qty = document.createElement("input");
-    qty.type = "number";
-    qty.className = "field qty-input";
-    qty.min = "1";
-    qty.max = "999";
-    qty.value = task.rewardQty || 1;
-    qtyRow.append(qtyLabel, qty);
-
-    const actions = document.createElement("div");
-    actions.className = "row";
-    const save = document.createElement("button");
-    save.type = "button";
-    save.className = "btn-primary small-btn";
-    save.style.padding = "8px 16px";
-    save.textContent = "Salvar";
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.className = "justify-btn";
-    cancel.textContent = "Cancelar";
-    actions.append(save, cancel);
-
-    save.addEventListener("click", () => {
-      let rewardId = select.value;
-      if (rewardId === OTHER_REWARD) {
-        const text = input.value.trim();
-        if (!text) { showNotice("Escreva o nome da recompensa."); return; }
-        const existing = state.rewards.find(rw => rw.text.toLowerCase() === text.toLowerCase());
-        if (existing) {
-          rewardId = existing.id;
-        } else {
-          rewardId = newId();
-          state.rewards.push({ id: rewardId, text, qty: 0, ...newBuy.get() });
-        }
-      }
-      if (!rewardId) { showNotice("Escolha uma recompensa ou crie uma nova."); return; }
-      ungrantTask(task);
-      task.rewardId = rewardId;
-      task.hasReward = true;
-      task.rewardQty = Math.max(1, parseInt(qty.value, 10) || 1);
-      syncTaskReward(task);
-      rewardEditId = null;
-      persist();
-      renderAll();
-    });
-
-    cancel.addEventListener("click", () => {
-      if (!task.rewardId) task.hasReward = false;
-      rewardEditId = null;
-      persist();
-      renderTasks();
-    });
-
-    input.addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); save.click(); }
-    });
-
-    form.append(select, input, newBuy.el, qtyRow, actions);
-    return form;
   }
 
   $("rewardForm").addEventListener("submit", e => {
@@ -2015,9 +2155,9 @@
       }
     }
     $("routineSubmit").textContent = "Salvar alterações";
-    $("routineCancel").hidden = false;
+    $("routineDialogTitle").textContent = "Editar rotina";
     updateRoutineForm();
-    $("routineForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("routineDialog").showModal();
     $("routineText").focus();
   }
 
@@ -2026,11 +2166,18 @@
     $("routineForm").reset();
     $("routineFreq").value = "daily";
     $("routineSubmit").textContent = "Adicionar rotina";
-    $("routineCancel").hidden = true;
+    $("routineDialogTitle").textContent = "Nova rotina";
     updateRoutineForm();
   }
 
-  $("routineCancel").addEventListener("click", resetRoutineForm);
+  $("routineCancel").addEventListener("click", () => {
+    resetRoutineForm();
+    $("routineDialog").close();
+  });
+  $("addRoutineBtn").addEventListener("click", () => {
+    resetRoutineForm();
+    $("routineDialog").showModal();
+  });
   $("routineFreq").addEventListener("change", updateRoutineForm);
   $("monthMode").addEventListener("change", updateRoutineForm);
 
@@ -2079,25 +2226,12 @@
     }
     persist();
     resetRoutineForm();
+    $("routineDialog").close();
     renderRoutine();
   });
 
   // ---------- Eventos gerais ----------
-  $("addForm").addEventListener("submit", e => {
-    e.preventDefault();
-    const text = $("newTask").value.trim();
-    if (!text) return;
-    state.tasks.unshift({ id: newId(), text, done: false, createdAt: Date.now() });
-    sounds.add();
-    persist();
-    $("newTask").value = "";
-    filter = "all";
-    document.querySelectorAll(".filters button").forEach(b => {
-      b.classList.toggle("active", b.dataset.filter === "all");
-    });
-    renderTasks();
-    $("newTask").focus();
-  });
+  $("addTaskBtn").addEventListener("click", () => openTaskDialog(null));
 
   document.querySelector(".filters").addEventListener("click", e => {
     const btn = e.target.closest("button[data-filter]");
@@ -2369,9 +2503,9 @@
       i.checked = !!h.days && h.days.includes(Number(i.value));
     });
     $("habitSubmit").textContent = "Salvar alterações";
-    $("habitCancel").hidden = false;
+    $("habitDialogTitle").textContent = "Editar hábito";
     updateHabitForm();
-    $("habitForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("habitDialog").showModal();
     $("habitText").focus();
   }
 
@@ -2380,12 +2514,19 @@
     $("habitForm").reset();
     $("habitFreq").value = "all";
     $("habitSubmit").textContent = "Adicionar hábito";
-    $("habitCancel").hidden = true;
+    $("habitDialogTitle").textContent = "Novo hábito";
     updateHabitForm();
   }
 
   $("habitFreq").addEventListener("change", updateHabitForm);
-  $("habitCancel").addEventListener("click", resetHabitForm);
+  $("habitCancel").addEventListener("click", () => {
+    resetHabitForm();
+    $("habitDialog").close();
+  });
+  $("addHabitBtn").addEventListener("click", () => {
+    resetHabitForm();
+    $("habitDialog").showModal();
+  });
 
   $("habitForm").addEventListener("submit", e => {
     e.preventDefault();
@@ -2418,6 +2559,7 @@
 
     persist();
     resetHabitForm();
+    $("habitDialog").close();
     renderHabits();
   });
 
