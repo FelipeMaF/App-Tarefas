@@ -60,6 +60,13 @@
     transition: color .2s;
   }
   .gear:hover { color: var(--primary); }
+  .gear { position: relative; }
+  .gear.has-update::after {
+    content: ""; position: absolute; top: 6px; right: 6px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--danger); border: 2px solid var(--surface);
+  }
+  .app-version { color: var(--muted); font-size: .8rem; }
   .gear svg { width: 22px; height: 22px; }
 
   dialog.settings {
@@ -941,7 +948,12 @@
       <button type="button" class="justify-btn" id="cloudLogout" hidden>Sair</button>
     </div>
   </div>
-  <div class="row" style="justify-content:flex-end;margin-top:12px">
+  <div class="setting-row" id="updateRow" hidden>
+    <span>Nova versão disponível</span>
+    <button type="button" class="btn-primary" style="padding:8px 14px" id="updateBtn">Atualizar</button>
+  </div>
+  <div class="row" style="justify-content:space-between;align-items:center;margin-top:12px">
+    <span class="app-version" id="appVersion"></span>
     <button type="button" class="btn-primary" style="padding:10px 18px" id="closeSettings">Fechar</button>
   </div>
 </dialog>
@@ -3353,6 +3365,48 @@
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
+
+  // ---------- Versão e atualização ----------
+  // Ao publicar uma mudança, aumente APP_VERSION (ano.mês.dia.número do dia).
+  const APP_VERSION = "2026.11.29.1";
+  (() => {
+    $("appVersion").textContent = "Versão " + APP_VERSION;
+    if (!location.protocol.startsWith("http")) return;
+    const pageUrl = location.href.split("#")[0];
+    const newer = (a, b) => {
+      const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+      }
+      return false;
+    };
+    let checking = false, lastCheck = 0;
+    const check = async () => {
+      if (checking || !navigator.onLine || Date.now() - lastCheck < 30000) return;
+      checking = true; lastCheck = Date.now();
+      try {
+        const html = await (await fetch(pageUrl, { cache: "no-store" })).text();
+        const m = html.match(/const APP_VERSION = "([\d.]+)"/);
+        const has = !!m && newer(m[1], APP_VERSION);
+        $("updateRow").hidden = !has;
+        $("openSettings").classList.toggle("has-update", has);
+      } catch (e) {}
+      checking = false;
+    };
+    $("updateBtn").addEventListener("click", async () => {
+      $("updateBtn").disabled = true;
+      $("updateBtn").textContent = "Atualizando…";
+      try {
+        await fetch(pageUrl, { cache: "reload" });
+        const reg = await navigator.serviceWorker?.getRegistration();
+        await reg?.update();
+      } catch (e) {}
+      location.reload();
+    });
+    $("openSettings").addEventListener("click", () => { lastCheck = 0; check(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    setTimeout(check, 3000);
+  })();
 
   (() => {
     const DISMISS_KEY = "minhas-tarefas-instalar-fechado";
