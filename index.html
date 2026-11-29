@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3b82f6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tarefas">
 <title>Minhas Tarefas</title>
 <style>
   :root {
@@ -109,6 +115,8 @@
     font-weight: 600;
     transition: background .2s, color .2s;
   }
+  .tabs button { display: flex; align-items: center; justify-content: center; }
+  .tabs button svg { width: 24px; height: 24px; display: block; }
   .tabs button.active { background: var(--primary); color: #fff; }
   .tabs button:disabled { opacity: .5; cursor: default; }
 
@@ -322,8 +330,8 @@
     font-size: .95rem;
     margin: 0 0 8px;
     color: var(--muted);
-    text-transform: capitalize;
   }
+  .day-group h3::first-letter, #todayLabel::first-letter { text-transform: uppercase; }
   li.item.future { opacity: .6; }
   li.item.future:hover, li.item.future:focus-within { opacity: 1; }
 
@@ -425,6 +433,10 @@
     white-space: nowrap;
   }
   .justify-btn:hover { background: var(--bg); }
+  .coin-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .coin-picks .justify-btn { font-size: .9rem; padding: 6px 14px; }
+  .coin-earn { display: flex; flex-direction: column; gap: 8px; }
+  .coin-picks .justify-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
   .justification { font-size: .85rem; color: var(--muted); font-style: italic; margin-top: 2px; }
   .justify-form {
     flex: 1 1 100%;
@@ -465,6 +477,7 @@
     gap: 6px;
     margin: 4px 0 0 36px;
   }
+  #rewardIconBox .icon-picker { margin-left: 0; }
   .icon-opt {
     font-size: 1.4rem;
     padding: 6px;
@@ -558,6 +571,44 @@
   .reward-side.has-price { padding-top: 36px; }
   .reward-item .icon-btn { padding: 4px; }
 
+  .undo-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: calc(100vw - 32px);
+    padding: 10px 12px 10px 16px;
+    border-radius: 12px;
+    background: #1e293b;
+    color: #f1f5f9;
+    font-size: .92rem;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .3);
+    animation: fadeIn .2s ease;
+  }
+  .undo-toast[hidden] { display: none; }
+  .undo-toast button {
+    border: none;
+    background: none;
+    color: #93c5fd;
+    font: inherit;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .undo-toast button:hover { background: rgba(255, 255, 255, .1); }
+  [data-theme="dark"] .undo-toast { background: #e2e8f0; color: #0f172a; }
+  [data-theme="dark"] .undo-toast button { color: #1d4ed8; }
+  [data-theme="dark"] .undo-toast button:hover { background: rgba(0, 0, 0, .08); }
+  @media (max-width: 640px) {
+    /* No celular fica à esquerda, para não cobrir o botão + */
+    .undo-toast { left: 16px; right: 96px; transform: none; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); justify-content: space-between; }
+  }
+
   .fab {
     position: fixed;
     right: 20px;
@@ -626,8 +677,8 @@
 <div class="container">
   <header class="top">
     <div>
-      <h1>Minhas Tarefas</h1>
-      <p>Organize o seu dia, uma tarefa por vez.</p>
+      <h1 id="pageTitle">Minhas Tarefas</h1>
+      <p id="pageSubtitle">Organize o seu dia, uma tarefa por vez.</p>
     </div>
     <div class="coin-balance" id="coinBalance" aria-label="Saldo de moedas"></div>
     <button type="button" class="gear" id="openSettings" aria-label="Opções">
@@ -636,10 +687,10 @@
   </header>
 
   <nav class="tabs">
-    <button type="button" data-tab="tasks" class="active">Tarefas</button>
-    <button type="button" data-tab="routine">Rotina</button>
-    <button type="button" data-tab="habits">Hábitos</button>
-    <button type="button" data-tab="rewards">Recompensas</button>
+    <button type="button" data-tab="tasks" class="active" aria-label="Tarefas" title="Tarefas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
+    <button type="button" data-tab="routine" aria-label="Rotina" title="Rotina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/><path d="M12 7v5l3 2"/></svg></button>
+    <button type="button" data-tab="habits" aria-label="Hábitos" title="Hábitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-1 1-3 0-9z"/></svg></button>
+    <button type="button" data-tab="rewards" aria-label="Recompensas" title="Recompensas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></button>
   </nav>
 
   <p class="notice" id="notice" hidden></p>
@@ -728,6 +779,8 @@
         </div>
       </div>
 
+      <div id="routineCoinBox" class="coin-earn"></div>
+
       <div class="row">
         <button type="submit" id="routineSubmit" class="btn-primary" style="padding:12px;flex:1">Adicionar rotina</button>
         <button type="button" id="routineCancel" class="justify-btn" style="padding:12px">Cancelar</button>
@@ -754,12 +807,28 @@
 
   <!-- ===== Aba Recompensas ===== -->
   <section id="viewRewards" hidden>
-    <form class="row" id="rewardForm" style="margin-bottom:20px">
-      <input type="text" id="newReward" placeholder="Nova recompensa, ex.: Assistir um episódio" maxlength="120" autocomplete="off" required>
-      <button type="submit" class="btn-primary" style="padding:14px 22px">Adicionar</button>
+    <dialog id="rewardDialog" class="task-dialog">
+    <form class="routine-form" id="rewardForm">
+      <h2 class="dialog-title">Nova recompensa</h2>
+      <input type="text" id="newReward" class="field" placeholder="Nome da recompensa, ex.: Assistir um episódio" maxlength="120" autocomplete="off" required>
+      <span class="meta">Ícone</span>
+      <div id="rewardIconBox"></div>
+      <div class="row" style="align-items:center">
+        <span>Quantidade inicial</span>
+        <input type="number" id="rewardQtyInit" class="field qty-input" min="0" max="999" value="0">
+      </div>
+      <div id="rewardBuyBox"></div>
+      <div class="row">
+        <button type="submit" class="btn-primary" style="padding:12px;flex:1">Adicionar recompensa</button>
+        <button type="button" id="rewardCancel" class="justify-btn" style="padding:12px">Cancelar</button>
+      </div>
     </form>
+    </dialog>
     <ul id="rewardList"></ul>
-    <p class="empty" id="rewardEmpty" hidden>Nenhuma recompensa ainda. Crie uma ao marcar uma tarefa com recompensa.</p>
+    <p class="empty" id="rewardEmpty" hidden>Nenhuma recompensa ainda. Toque no + para criar uma.</p>
+    <button type="button" class="fab" id="addRewardBtn" aria-label="Nova recompensa" title="Nova recompensa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
   </section>
 
   <!-- ===== Aba Hábitos ===== -->
@@ -788,6 +857,8 @@
 
       <div id="habitDaysBox" class="days row" hidden></div>
 
+      <div id="habitCoinBox" class="coin-earn"></div>
+
       <div class="row">
         <button type="submit" id="habitSubmit" class="btn-primary" style="padding:12px;flex:1">Adicionar hábito</button>
         <button type="button" id="habitCancel" class="justify-btn" style="padding:12px">Cancelar</button>
@@ -801,6 +872,11 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
   </section>
+</div>
+
+<div class="undo-toast" id="undoToast" role="status" hidden>
+  <span id="undoText"></span>
+  <button type="button" id="undoBtn">Desfazer</button>
 </div>
 
 <dialog id="settings" class="settings">
@@ -832,11 +908,14 @@
         const data = JSON.parse(localStorage.getItem(KEY));
         if (data && typeof data === "object") {
           return {
+            ...data, // mantém campos como habits e habitLog
             tasks: data.tasks || [],
             routines: data.routines || [],
             completions: data.completions || {},
             justifications: data.justifications || {},
-            rewards: data.rewards || []
+            rewards: data.rewards || [],
+            habits: Array.isArray(data.habits) ? data.habits : [],
+            habitLog: data.habitLog && typeof data.habitLog === "object" ? data.habitLog : {}
           };
         }
       } catch {}
@@ -845,7 +924,7 @@
       try {
         oldTasks = JSON.parse(localStorage.getItem(OLD_KEY)) || [];
       } catch {}
-      return { tasks: Array.isArray(oldTasks) ? oldTasks : [], routines: [], completions: {}, justifications: {}, rewards: [] };
+      return { tasks: Array.isArray(oldTasks) ? oldTasks : [], routines: [], completions: {}, justifications: {}, rewards: [], habits: [], habitLog: {} };
     },
     save(state) {
       try {
@@ -865,11 +944,12 @@
     "svg:coin": '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#f5c542" stroke="#b07d12" stroke-width="3"/><circle cx="24" cy="24" r="14" fill="none" stroke="#b07d12" stroke-width="2.5"/><polygon points="24,15 26.5,21 33,21.5 28,25.5 29.7,32 24,28.5 18.3,32 20,25.5 15,21.5 21.5,21" fill="#b07d12"/></svg>',
     "svg:gem": '<svg viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,4 42,18 24,44 6,18" fill="#3fbf6a" stroke="#1d6b3a" stroke-width="2.5" stroke-linejoin="round"/><polygon points="24,4 33,18 24,44 15,18" fill="#7be39b" opacity=".65"/></svg>'
   };
-  const ICON_TEXT = { "svg:coin": "🪙", "svg:gem": "💎" };
+  // 🪙 não aparece no Windows: usa 💰 nos lugares que só aceitam texto
+  const ICON_TEXT = { "svg:coin": "💰", "svg:gem": "💎", "🪙": "💰" };
   let rewardIconOpenId = null;
   let qtyEditId = null; // recompensa em modo de edição de quantidade
   let qtyDraft = 0; // recompensa com o seletor de ícone aberto
-  const REWARD_ICONS = ["svg:coin", "svg:gem", "🎁", "🍫", "😴", "🎮", "💰", "🍕", "🍦", "🎬", "📺", "☕", "🛁", "🎧", "📚", "🛒", "⚽", "🏖️", "🍔", "🎟️", "💤", "🌟", "🏆", "🛍️", "🪙", "💎"];
+  const REWARD_ICONS = ["svg:coin", "svg:gem", "🎁", "🍫", "😴", "🎮", "💰", "🍕", "🍦", "🎬", "📺", "☕", "🛁", "🎧", "📚", "🛒", "⚽", "🏖️", "🍔", "🎟️", "💤", "🌟", "🏆", "🛍️", "💎"];
   let rewardEditId = null; // tarefa com o formulário de troca de recompensa aberto
   const OTHER_REWARD = "__nova__";
 
@@ -884,6 +964,7 @@
   }
 
   function persist() {
+    hideUndo();
     const ok = store.save(state);
     showNotice(ok ? "" : "Não foi possível salvar no navegador. Verifique se o armazenamento está ativado.");
     return ok;
@@ -894,7 +975,11 @@
     if (r.freq === "daily") return true;
     if (r.freq === "weekly") return r.days.includes(d.getDay());
     if (r.freq === "monthly") {
-      if (r.mode === "day") return d.getDate() === r.day;
+      if (r.mode === "day") {
+        // Dia 29, 30 ou 31 em mês mais curto: cai no último dia do mês.
+        const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        return d.getDate() === Math.min(r.day, lastDay);
+      }
       return d.getDay() === r.weekday && Math.ceil(d.getDate() / 7) === r.nth;
     }
     return false;
@@ -903,7 +988,7 @@
   function describeRoutine(r) {
     if (r.freq === "daily") return "Todo dia";
     if (r.freq === "weekly") return "Toda semana: " + r.days.map(i => DAYS[i]).join(", ");
-    if (r.mode === "day") return `Todo dia ${r.day} do mês`;
+    if (r.mode === "day") return r.day > 28 ? `Todo dia ${r.day} do mês (ou o último dia, se o mês for mais curto)` : `Todo dia ${r.day} do mês`;
     return `Todo ${ORDINALS[r.nth - 1]} ${WEEKDAYS[r.weekday]} do mês`;
   }
 
@@ -919,10 +1004,21 @@
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
   };
 
+  // Com uma janela aberta, o aviso aparece dentro dela (fora, ficaria atrás do fundo escuro)
+  const noticeHome = notice.parentNode;
+  const noticeNext = notice.nextSibling;
   function showNotice(message) {
     notice.textContent = message;
     notice.hidden = !message;
+    const open = message ? document.querySelector("dialog[open]") : null;
+    if (open) {
+      if (notice.parentNode !== open) open.prepend(notice);
+    } else if (notice.parentNode !== noticeHome) {
+      noticeHome.insertBefore(notice, noticeNext);
+    }
   }
+  // Fechar uma janela (Cancelar, Esc ou Salvar) limpa o aviso
+  document.querySelectorAll("dialog").forEach(d => d.addEventListener("close", () => showNotice("")));
 
   // Edição no próprio texto: Enter salva, Esc cancela, sair do campo salva
   function inlineEdit(el, current, onSave) {
@@ -953,7 +1049,20 @@
     field.select();
   }
 
+  const TAB_TITLES = {
+    tasks: ["Minhas Tarefas", "Organize o seu dia, uma tarefa por vez."],
+    routine: ["Minha Rotina", "O que se repete no seu dia a dia."],
+    habits: ["Meus Hábitos", "Pequenos passos, todos os dias."],
+    rewards: ["Recompensas", "Troque suas moedas por prêmios."]
+  };
+
   function showTab(name) {
+    const t = TAB_TITLES[name];
+    if (t) {
+      $("pageTitle").textContent = t[0];
+      $("pageSubtitle").textContent = t[1];
+      document.title = t[0];
+    }
     document.querySelectorAll(".tabs button").forEach(b => {
       b.classList.toggle("active", b.dataset.tab === name);
     });
@@ -981,12 +1090,22 @@
     return state.tasks;
   }
 
+  // Pendentes primeiro, pelo prazo mais próximo (sem prazo depois); concluídas no fim.
+  // Empates mantêm a ordem de criação (mais nova primeiro).
+  function sortTasks(list) {
+    const rank = t => (t.done ? 2 : t.deadline ? 0 : 1);
+    return [...list].sort((a, b) =>
+      rank(a) - rank(b) ||
+      (rank(a) === 0 ? a.deadline.localeCompare(b.deadline) : 0)
+    );
+  }
+
   function renderTasks() {
     renderCoinBalance();
     const list = $("taskList");
     list.replaceChildren();
 
-    const shown = visibleTasks();
+    const shown = sortTasks(visibleTasks());
     shown.forEach(task => list.appendChild(createTaskItem(task)));
     $("taskEmpty").hidden = shown.length > 0;
 
@@ -1013,6 +1132,8 @@
     if (task.subtasks && task.subtasks.length) {
       task.done = task.subtasks.every(s => s.done);
     }
+    // Concluir pela última subtarefa credita a recompensa igual ao botão principal
+    syncTaskReward(task);
   }
 
   // Subtarefas no card (expandido): só marcar como feita. Edição fica no diálogo.
@@ -1077,6 +1198,8 @@
     return text.length > 60 ? text.slice(0, 60).trimEnd() + "…" : text;
   }
 
+  let expandTimer = null; // adia a expansão para não atrapalhar o duplo clique
+
   function createTaskItem(task) {
     const li = document.createElement("li");
     const overdue = isOverdue(task);
@@ -1106,7 +1229,12 @@
     const title = document.createElement("span");
     title.className = "title";
     title.textContent = task.text;
-    title.addEventListener("dblclick", () => inlineEdit(title, task.text, v => { task.text = v; persist(); }));
+    title.addEventListener("dblclick", e => {
+      e.stopPropagation();
+      clearTimeout(expandTimer);
+      expandTimer = null;
+      inlineEdit(title, task.text, v => { task.text = v; persist(); });
+    });
     body.appendChild(title);
 
     // Barra de progresso das subtarefas, logo abaixo do título
@@ -1168,11 +1296,14 @@
     delBtn.setAttribute("aria-label", "Excluir tarefa");
     delBtn.innerHTML = icons.trash;
     delBtn.addEventListener("click", () => {
+      if (!confirm(`Excluir a tarefa "${task.text}"?`)) return;
       li.classList.add("removing");
       setTimeout(() => {
         sounds.remove();
+        const snap = JSON.stringify(state);
         state.tasks = state.tasks.filter(t => t.id !== task.id);
         persist();
+        offerUndo(snap, "Tarefa excluída.");
         renderTasks();
       }, 200);
     });
@@ -1184,9 +1315,15 @@
     // Toque no card expande ou recolhe (botões e checklist não contam)
     li.addEventListener("click", e => {
       if (e.target.closest("button, input, label, textarea, select, .checklist")) return;
-      if (expanded) expandedTasks.delete(task.id);
-      else expandedTasks.add(task.id);
-      renderTasks();
+      // Segundo clique de um duplo clique: deixa o dblclick abrir a edição
+      if (e.detail > 1) return;
+      clearTimeout(expandTimer);
+      expandTimer = setTimeout(() => {
+        expandTimer = null;
+        if (expanded) expandedTasks.delete(task.id);
+        else expandedTasks.add(task.id);
+        renderTasks();
+      }, 250);
     });
 
     return li;
@@ -1256,16 +1393,46 @@
     qty.value = task && task.rewardQty ? task.rewardQty : 1;
     qtyRow.append(qtyLabel, qty);
 
+    // Moedas: atalhos de 5, 10 e 15, ou digitar outro valor
+    const picks = document.createElement("div");
+    picks.className = "coin-picks";
+    const pickBtns = [5, 10, 15].map(n => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "justify-btn";
+      b.textContent = n + " moedas";
+      b.dataset.value = n;
+      b.addEventListener("click", () => { qty.value = n; markPick(); });
+      return b;
+    });
+    picks.append(...pickBtns);
+    const markPick = () => pickBtns.forEach(b => b.classList.toggle("selected", b.dataset.value === String(parseInt(qty.value, 10))));
+    qty.addEventListener("input", markPick);
+    const isCoinSel = () => { const rw = rewardById(select.value); return !!(rw && rw.isCoin); };
+    const updateCoinUi = () => {
+      const coin = isCoinSel();
+      picks.hidden = !coin;
+      qtyLabel.textContent = coin ? "Outro valor" : "Quantidade";
+      markPick();
+    };
+
     const buy = buildBuyOptions({});
+    let wasCoin = isCoinSel();
     nameInput.hidden = select.value !== OTHER_REWARD;
     buy.el.hidden = nameInput.hidden;
     select.addEventListener("change", () => {
       nameInput.hidden = select.value !== OTHER_REWARD;
       buy.el.hidden = nameInput.hidden;
+      if (isCoinSel() && (parseInt(qty.value, 10) || 1) === 1) qty.value = 5;
+      // Saindo de Moedas: o valor em moedas não vale como quantidade de outra recompensa
+      else if (!isCoinSel() && wasCoin) qty.value = 1;
+      wasCoin = isCoinSel();
+      updateCoinUi();
       if (!nameInput.hidden) nameInput.focus();
     });
+    updateCoinUi();
 
-    box.append(select, nameInput, buy.el, qtyRow);
+    box.append(select, nameInput, buy.el, picks, qtyRow);
     tfRef = { select, nameInput, qty, buy };
   }
 
@@ -1442,6 +1609,74 @@
     if (!coinReward()) state.rewards.push({ id: "coins", text: "Moedas", icon: "svg:coin", isCoin: true, qty: 0 });
   }
 
+  // Moedas de rotinas e hábitos: guarda quanto foi creditado em cada marcação,
+  // para tirar o mesmo valor ao desmarcar (mesmo que o valor mude depois)
+  function grantCoins(grantKey, amount) {
+    if (!state.coinGrants) state.coinGrants = {};
+    const coin = coinReward();
+    if (!coin || !amount || state.coinGrants[grantKey]) return;
+    coin.qty = (coin.qty || 0) + amount;
+    state.coinGrants[grantKey] = amount;
+  }
+
+  function ungrantCoins(grantKey) {
+    if (!state.coinGrants || !state.coinGrants[grantKey]) return;
+    const coin = coinReward();
+    if (coin) coin.qty = Math.max(0, (coin.qty || 0) - state.coinGrants[grantKey]);
+    delete state.coinGrants[grantKey];
+  }
+
+  // "Ganha moedas" nos formulários de rotina e hábito: atalhos 5, 10, 15 ou outro valor
+  function buildCoinPicker(boxEl, value) {
+    boxEl.replaceChildren();
+    const toggle = document.createElement("label");
+    toggle.className = "reward-toggle";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = value > 0;
+    const label = document.createElement("span");
+    label.textContent = "Ganha moedas";
+    toggle.append(cb, label);
+
+    const inner = document.createElement("div");
+    inner.className = "task-reward-box";
+    const qty = document.createElement("input");
+    qty.type = "number";
+    qty.min = "1";
+    qty.max = "999";
+    qty.className = "field qty-input";
+    qty.value = value > 0 ? value : 5;
+    const picks = document.createElement("div");
+    picks.className = "coin-picks";
+    const btns = [5, 10, 15].map(n => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "justify-btn";
+      b.textContent = n + " moedas";
+      b.dataset.value = n;
+      b.addEventListener("click", () => { qty.value = n; mark(); });
+      return b;
+    });
+    const mark = () => btns.forEach(b => b.classList.toggle("selected", b.dataset.value === String(parseInt(qty.value, 10))));
+    qty.addEventListener("input", mark);
+    picks.append(...btns);
+    const row = document.createElement("div");
+    row.className = "row";
+    const other = document.createElement("span");
+    other.textContent = "Outro valor";
+    row.append(other, qty);
+    inner.append(picks, row);
+    inner.hidden = !cb.checked;
+    cb.addEventListener("change", () => { inner.hidden = !cb.checked; });
+    mark();
+    boxEl.append(toggle, inner);
+    return { get: () => (cb.checked ? Math.min(999, Math.max(1, parseInt(qty.value, 10) || 1)) : 0) };
+  }
+
+  function coinLabel(n) {
+    return n ? " · 💰 " + n : "";
+  }
+
   // Remove do estoque o que a tarefa tinha concedido
   function ungrantTask(task) {
     if (task.grantedRewardId) {
@@ -1559,6 +1794,40 @@
     renderAll();
   }
 
+  // Criar recompensa: botão + abre o diálogo com nome, ícone, quantidade e compra
+  let newRewardIcon = "🎁";
+  let newRewardBuy = null;
+
+  function renderNewRewardIcons() {
+    const grid = document.createElement("div");
+    grid.className = "icon-picker";
+    REWARD_ICONS.forEach(ic => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "icon-opt" + (newRewardIcon === ic ? " selected" : "");
+      fillIcon(b, ic);
+      b.setAttribute("aria-label", "Usar ícone");
+      b.addEventListener("click", () => { newRewardIcon = ic; renderNewRewardIcons(); });
+      grid.appendChild(b);
+    });
+    $("rewardIconBox").replaceChildren(grid);
+  }
+
+  $("addRewardBtn").addEventListener("click", () => {
+    $("newReward").value = "";
+    $("newReward").setCustomValidity("");
+    $("rewardQtyInit").value = 0;
+    newRewardIcon = "🎁";
+    renderNewRewardIcons();
+    newRewardBuy = buildBuyOptions({});
+    $("rewardBuyBox").replaceChildren(newRewardBuy.el);
+    $("rewardDialog").showModal();
+    setTimeout(() => $("newReward").focus(), 0);
+  });
+
+  $("rewardCancel").addEventListener("click", () => $("rewardDialog").close());
+  $("newReward").addEventListener("input", () => $("newReward").setCustomValidity(""));
+
   $("rewardForm").addEventListener("submit", e => {
     e.preventDefault();
     const input = $("newReward");
@@ -1566,11 +1835,13 @@
     if (!text) return;
     const exists = state.rewards.some(rw => rw.text.toLowerCase() === text.toLowerCase());
     if (exists) {
-      showNotice("Essa recompensa já existe.");
+      input.setCustomValidity("Essa recompensa já existe.");
+      input.reportValidity();
       return;
     }
-    state.rewards.push({ id: newId(), text, qty: 0 });
-    input.value = "";
+    const qty = Math.max(0, parseInt($("rewardQtyInit").value, 10) || 0);
+    state.rewards.push({ id: newId(), text, icon: newRewardIcon, qty, ...newRewardBuy.get() });
+    $("rewardDialog").close();
     persist();
     renderRewards();
   });
@@ -1579,8 +1850,9 @@
     const list = $("rewardList");
     list.replaceChildren();
     renderCoinBalance();
-    const sorted = [...state.rewards].sort(
-      (a, b) => (b.isCoin ? 1 : 0) - (a.isCoin ? 1 : 0) || a.text.localeCompare(b.text, "pt-BR")
+    // Moedas ficam só no saldo do topo, não na lista
+    const sorted = state.rewards.filter(rw => !rw.isCoin).sort(
+      (a, b) => a.text.localeCompare(b.text, "pt-BR")
     );
 
     sorted.forEach(rw => {
@@ -1751,15 +2023,19 @@
       delBtn.setAttribute("aria-label", "Excluir recompensa");
       delBtn.innerHTML = icons.trash;
       delBtn.addEventListener("click", () => {
-        if (isCoin) { showNotice("As moedas não podem ser excluídas."); return; }
+        if (!confirm(`Excluir a recompensa "${rw.text}"?` + (qty ? ` Você tem ${qty} no estoque.` : ""))) return;
+        const snap = JSON.stringify(state);
         state.tasks.forEach(t => {
           if (t.rewardId === rw.id) { t.rewardId = null; t.hasReward = false; }
         });
         state.rewards = state.rewards.filter(r => r.id !== rw.id);
         persist();
+        offerUndo(snap, "Recompensa excluída.");
         renderAll();
       });
-      side.append(editBtn, delBtn);
+      // Moedas não podem ser excluídas: sem lixeira
+      side.append(editBtn);
+      if (!isCoin) side.appendChild(delBtn);
 
       li.append(col, side);
       list.appendChild(li);
@@ -1776,15 +2052,20 @@
   function toggleRoutine(id, key = todayKey()) {
     const list = state.completions[key] || (state.completions[key] = []);
     const i = list.indexOf(id);
+    const r = state.routines.find(x => x.id === id);
+    const grantKey = "r:" + key + ":" + id;
     if (i >= 0) {
       list.splice(i, 1);
+      ungrantCoins(grantKey);
       sounds.uncheck();
     } else {
       list.push(id);
+      grantCoins(grantKey, r && r.coins);
       sounds.check();
     }
     persist();
     renderRoutine();
+    renderCoinBalance();
   }
 
   function renderRoutine() {
@@ -2055,7 +2336,7 @@
 
     const meta = document.createElement("div");
     meta.className = "meta";
-    meta.textContent = describeRoutine(r);
+    meta.textContent = describeRoutine(r) + coinLabel(r.coins);
 
     const body = document.createElement("div");
     body.className = "body";
@@ -2089,11 +2370,14 @@
     delBtn.setAttribute("aria-label", "Excluir rotina");
     delBtn.innerHTML = icons.trash;
     delBtn.addEventListener("click", () => {
+      if (!confirm(`Excluir a rotina "${r.text}"?`)) return;
       li.classList.add("removing");
       setTimeout(() => {
         sounds.remove();
+        const snap = JSON.stringify(state);
         state.routines = state.routines.filter(x => x.id !== r.id);
         persist();
+        offerUndo(snap, "Rotina excluída.");
         renderRoutine();
       }, 200);
     });
@@ -2137,6 +2421,7 @@
   }
 
   let editingRoutineId = null;
+  let routineCoins = null; // seletor "Ganha moedas" do formulário de rotina
 
   function fillRoutineForm(r) {
     editingRoutineId = r.id;
@@ -2154,6 +2439,7 @@
         $("monthWeekday").value = r.weekday;
       }
     }
+    routineCoins = buildCoinPicker($("routineCoinBox"), r.coins || 0);
     $("routineSubmit").textContent = "Salvar alterações";
     $("routineDialogTitle").textContent = "Editar rotina";
     updateRoutineForm();
@@ -2165,6 +2451,7 @@
     editingRoutineId = null;
     $("routineForm").reset();
     $("routineFreq").value = "daily";
+    routineCoins = buildCoinPicker($("routineCoinBox"), 0);
     $("routineSubmit").textContent = "Adicionar rotina";
     $("routineDialogTitle").textContent = "Nova rotina";
     updateRoutineForm();
@@ -2194,6 +2481,9 @@
       freq,
       createdAt: existing ? existing.createdAt : Date.now()
     };
+
+    const routineCoinValue = routineCoins ? routineCoins.get() : 0;
+    if (routineCoinValue) routine.coins = routineCoinValue;
 
     if (freq === "weekly") {
       routine.days = [...$("weeklyBox").querySelectorAll("input:checked")].map(i => Number(i.value));
@@ -2252,6 +2542,7 @@
   const HABIT_ICONS = ["💧", "🏃", "📚", "🍬", "🚭", "🧘", "💪", "✏️", "🎯", "🥗", "😴", "🧠", "🎵", "💰", "🚫"];
   const WEEK_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
   let editingHabitId = null;
+  let habitCoins = null; // seletor "Ganha moedas" do formulário de hábito
 
   if (!Array.isArray(state.habits)) state.habits = [];
   if (!state.habitLog || typeof state.habitLog !== "object") state.habitLog = {};
@@ -2284,14 +2575,19 @@
     const key = todayKey(d);
     const wasComplete = weekComplete(h);
     const day = state.habitLog[key] || (state.habitLog[key] = {});
+    const grantKey = "h:" + key + ":" + h.id;
     if (day[h.id] === "done") {
       delete day[h.id];
+      ungrantCoins(grantKey);
       sounds.uncheck();
     } else {
+      // Verde = deu certo: fez o hábito bom ou evitou o hábito ruim. Os dois ganham moedas.
       day[h.id] = "done";
+      grantCoins(grantKey, h.coins);
       sounds.check();
     }
     persist();
+    renderCoinBalance();
     if (!wasComplete && weekComplete(h)) setTimeout(sounds.goal, 150);
     renderHabits();
   }
@@ -2388,7 +2684,7 @@
       meta.className = "meta";
       meta.textContent = (h.type === "good" ? "Quero ter" : "Quero evitar") + " · " +
         (h.goal ? `${h.goal} ${h.goal === 1 ? "dia" : "dias"} por semana` :
-          h.days ? h.days.map(i => DAYS[i]).join(", ") : "Todos os dias");
+          h.days ? h.days.map(i => DAYS[i]).join(", ") : "Todos os dias") + coinLabel(h.coins);
 
       const body = document.createElement("div");
       body.className = "body";
@@ -2413,11 +2709,14 @@
       delBtn.setAttribute("aria-label", "Excluir hábito");
       delBtn.innerHTML = icons.trash;
       delBtn.addEventListener("click", () => {
+        if (!confirm(`Excluir o hábito "${h.text}"?`)) return;
         li.classList.add("removing");
         setTimeout(() => {
           sounds.remove();
+          const snap = JSON.stringify(state);
           state.habits = state.habits.filter(x => x.id !== h.id);
           persist();
+          offerUndo(snap, "Hábito excluído.");
           renderHabits();
         }, 200);
       });
@@ -2502,6 +2801,7 @@
     document.querySelectorAll("#habitDaysBox input").forEach(i => {
       i.checked = !!h.days && h.days.includes(Number(i.value));
     });
+    habitCoins = buildCoinPicker($("habitCoinBox"), h.coins || 0);
     $("habitSubmit").textContent = "Salvar alterações";
     $("habitDialogTitle").textContent = "Editar hábito";
     updateHabitForm();
@@ -2513,6 +2813,7 @@
     editingHabitId = null;
     $("habitForm").reset();
     $("habitFreq").value = "all";
+    habitCoins = buildCoinPicker($("habitCoinBox"), 0);
     $("habitSubmit").textContent = "Adicionar hábito";
     $("habitDialogTitle").textContent = "Novo hábito";
     updateHabitForm();
@@ -2541,6 +2842,9 @@
       icon: $("habitIcon").value,
       createdAt: existing ? existing.createdAt : Date.now()
     };
+
+    const habitCoinValue = habitCoins ? habitCoins.get() : 0;
+    if (habitCoinValue) habit.coins = habitCoinValue;
 
     if ($("habitFreq").value === "weekly") {
       habit.goal = Number($("habitGoal").value);
@@ -2632,11 +2936,57 @@
 
   applyTheme();
 
+  // ---------- Desfazer exclusão ----------
+  // Guarda uma cópia dos dados antes de excluir; "Desfazer" volta para ela.
+  // Qualquer outra alteração (persist) encerra a chance de desfazer.
+  let undoSnapshot = null;
+  let undoTimer = null;
+
+  function hideUndo() {
+    clearTimeout(undoTimer);
+    undoSnapshot = null;
+    $("undoToast").hidden = true;
+  }
+
+  function offerUndo(snapshot, message) {
+    hideUndo();
+    undoSnapshot = snapshot;
+    $("undoText").textContent = message;
+    $("undoToast").hidden = false;
+    undoTimer = setTimeout(hideUndo, 6000);
+  }
+
+  $("undoBtn").addEventListener("click", () => {
+    if (!undoSnapshot) return;
+    state = JSON.parse(undoSnapshot);
+    ensureCoinReward();
+    persist();
+    sounds.add();
+    renderAll();
+  });
+
+  // ---------- Virada do dia ----------
+  // Com a página aberta depois da meia-noite, a Rotina, os Hábitos e os atrasos passam para o novo dia
+  let shownDay = todayKey();
+  function checkNewDay() {
+    if (todayKey() === shownDay) return;
+    shownDay = todayKey();
+    renderAll();
+  }
+  setInterval(checkNewDay, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNewDay(); });
+  window.addEventListener("focus", checkNewDay);
+
   // ---------- Início ----------
   fillRoutineOptions();
   updateRoutineForm();
   persist();
   renderAll();
+
+  // ---------- Instalação no celular ----------
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 </script>
 </body>
 </html>
