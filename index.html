@@ -3320,7 +3320,7 @@
       saveMeta();
       if (!linked()) return;
       clearTimeout(timer);
-      timer = setTimeout(() => sync(), 1500);
+      timer = setTimeout(() => sync(), 3000); // grava no Drive alguns segundos depois da última alteração
     }
 
     function start() {
@@ -3332,9 +3332,8 @@
       window.addEventListener("offline", () => { setStatus(meta.dirty ? "Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar." : "Sem internet no momento."); });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) { if (meta.dirty) { clearTimeout(timer); sync(); } }
-        else if (Date.now() - lastSync > 15000) sync();
+        else if (Date.now() - lastSync > 5000) sync();
       });
-      setInterval(() => { if (!document.hidden && Date.now() - lastSync > 55000) sync(); }, 60000);
       render();
       sync();
     }
