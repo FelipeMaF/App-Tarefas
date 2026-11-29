@@ -190,6 +190,14 @@
   .install-banner .txt strong { display: block; }
   .install-banner .txt span { color: var(--muted); font-size: .85rem; }
   .install-banner .btn-primary { padding: 8px 14px; flex: none; }
+  .cloud-box { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 12px; }
+  .cloud-box h3 { margin: 0 0 6px; font-size: 1rem; }
+  .cloud-status { color: var(--muted); font-size: .88rem; margin: 0 0 10px; overflow-wrap: anywhere; }
+  .cloud-status.erro { color: var(--danger); }
+  .cloud-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cloud-actions button { padding: 8px 14px; }
+  .google-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; font-weight: 600; }
+  .google-btn svg { width: 18px; height: 18px; }
   .install-banner .close { background: none; color: var(--muted); font-size: 1.3rem; padding: 4px 6px; flex: none; line-height: 1; }
 
   .toolbar {
@@ -708,6 +716,15 @@
     <button type="button" class="close" id="installClose" aria-label="Fechar aviso">×</button>
   </div>
 
+  <div class="install-banner" id="cloudBanner" hidden>
+    <img src="icones/icone-192.png" alt="">
+    <div class="txt">
+      <strong>Sincronizar com o Google</strong>
+      <span id="cloudBannerText">Toque em Conectar para salvar e buscar seus dados no Drive.</span>
+    </div>
+    <button type="button" class="btn-primary" id="cloudBannerBtn">Conectar</button>
+  </div>
+
   <nav class="tabs">
     <button type="button" data-tab="tasks" class="active" aria-label="Tarefas" title="Tarefas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
     <button type="button" data-tab="routine" aria-label="Rotina" title="Rotina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/><path d="M12 7v5l3 2"/></svg></button>
@@ -915,9 +932,29 @@
     <span>Instalar como aplicativo</span>
     <button type="button" class="btn-primary" style="padding:8px 14px" id="installBtn2">Instalar</button>
   </div>
+  <div class="cloud-box">
+    <h3>Conta Google</h3>
+    <p class="cloud-status" id="cloudStatus">Entre para guardar seus dados no Google Drive e usar em qualquer aparelho.</p>
+    <div class="cloud-actions">
+      <button type="button" class="google-btn" id="cloudLogin"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com Google</button>
+      <button type="button" class="btn-primary" id="cloudSyncNow" hidden>Sincronizar agora</button>
+      <button type="button" class="justify-btn" id="cloudLogout" hidden>Sair</button>
+    </div>
+  </div>
   <div class="row" style="justify-content:flex-end;margin-top:12px">
     <button type="button" class="btn-primary" style="padding:10px 18px" id="closeSettings">Fechar</button>
   </div>
+</dialog>
+
+<dialog id="cloudChoice" class="settings">
+  <h2 style="margin:0 0 8px;font-size:1.2rem">Qual versão usar?</h2>
+  <p style="margin:0 0 6px">Este aparelho e o Google Drive têm dados diferentes.</p>
+  <p class="cloud-status" id="cloudChoiceInfo"></p>
+  <div class="cloud-actions" style="flex-direction:column">
+    <button type="button" class="btn-primary" id="cloudUseDrive">Usar os dados do Drive</button>
+    <button type="button" class="justify-btn" id="cloudUseLocal">Usar os dados deste aparelho</button>
+  </div>
+  <p class="cloud-status" style="margin-top:10px">A outra versão fica guardada neste aparelho como cópia de segurança.</p>
 </dialog>
 
 <script>
@@ -928,22 +965,25 @@
   const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
   const ORDINALS = ["1º", "2º", "3º", "4º"];
 
+  function normalizeData(data) {
+    return {
+      ...data, // mantém campos como habits e habitLog
+      tasks: data.tasks || [],
+      routines: data.routines || [],
+      completions: data.completions || {},
+      justifications: data.justifications || {},
+      rewards: data.rewards || [],
+      habits: Array.isArray(data.habits) ? data.habits : [],
+      habitLog: data.habitLog && typeof data.habitLog === "object" ? data.habitLog : {}
+    };
+  }
+
   const store = {
+    changed: false,
     load() {
       try {
         const data = JSON.parse(localStorage.getItem(KEY));
-        if (data && typeof data === "object") {
-          return {
-            ...data, // mantém campos como habits e habitLog
-            tasks: data.tasks || [],
-            routines: data.routines || [],
-            completions: data.completions || {},
-            justifications: data.justifications || {},
-            rewards: data.rewards || [],
-            habits: Array.isArray(data.habits) ? data.habits : [],
-            habitLog: data.habitLog && typeof data.habitLog === "object" ? data.habitLog : {}
-          };
-        }
+        if (data && typeof data === "object") return normalizeData(data);
       } catch {}
       // Migra as tarefas da versão 1, se existirem
       let oldTasks = [];
@@ -954,7 +994,9 @@
     },
     save(state) {
       try {
-        localStorage.setItem(KEY, JSON.stringify(state));
+        const json = JSON.stringify(state);
+        this.changed = localStorage.getItem(KEY) !== json;
+        localStorage.setItem(KEY, json);
         return true;
       } catch {
         return false;
@@ -992,6 +1034,7 @@
   function persist() {
     hideUndo();
     const ok = store.save(state);
+    if (ok && store.changed && window.cloudSync) window.cloudSync.changed();
     showNotice(ok ? "" : "Não foi possível salvar no navegador. Verifique se o armazenamento está ativado.");
     return ok;
   }
@@ -3003,11 +3046,309 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNewDay(); });
   window.addEventListener("focus", checkNewDay);
 
+  // ---------- Login Google e dados no Drive ----------
+  // Os dados ficam num arquivo JSON na pasta oculta do app no Google Drive (appDataFolder).
+  // O localStorage continua como cópia offline; ao voltar a internet, sincroniza.
+  // Regra: a gravação mais recente vence, mas nunca troca dados por um Drive vazio.
+  const GOOGLE_CLIENT_ID = "226503494337-3boq3f17rlmhj77r6as8p4qjqk3nv8hp.apps.googleusercontent.com"; // cole aqui o Client ID do Google Cloud (termina em .apps.googleusercontent.com)
+  window.cloudSync = (() => {
+    const SCOPES = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email";
+    const FILE_NAME = "minhas-tarefas.json";
+    const META_KEY = "minhas-tarefas-nuvem";
+    const TOKEN_KEY = "minhas-tarefas-token";
+    const BACKUP_KEY = "minhas-tarefas-antes-nuvem";
+    const DRIVE = "https://www.googleapis.com/drive/v3/files";
+    const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+
+    const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+    const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+    // email: conta ligada; localUpdatedAt: última mudança neste aparelho;
+    // remoteUpdatedAt: versão do Drive já sincronizada; dirty: há mudança local não enviada
+    let meta = Object.assign({ email: "", fileId: "", localUpdatedAt: 0, remoteUpdatedAt: 0, dirty: false }, readJSON(META_KEY, {}));
+    const saveMeta = () => writeJSON(META_KEY, meta);
+    let token = readJSON(TOKEN_KEY, null);
+    let status = { text: "", error: false };
+    let busy = false, again = false, timer = null, lastSync = 0;
+    let tokenClient = null, pendingToken = null;
+
+    const linked = () => !!meta.email;
+    const tokenOk = () => token && token.access_token && token.expiresAt > Date.now() + 60000;
+
+    function hasData(d) {
+      if (!d) return false;
+      if ((d.tasks || []).length || (d.routines || []).length || (d.habits || []).length) return true;
+      return (d.rewards || []).some(r => !r.isCoin || (r.qty || 0) > 0);
+    }
+    const fmtTime = t => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+    function setStatus(text, error = false) { status = { text, error }; render(); }
+
+    function render() {
+      const on = linked();
+      $("cloudLogin").hidden = on;
+      $("cloudSyncNow").hidden = !on;
+      $("cloudLogout").hidden = !on;
+      const st = $("cloudStatus");
+      if (!GOOGLE_CLIENT_ID) {
+        st.textContent = "O login com Google ainda não foi configurado (falta o Client ID).";
+        st.classList.add("erro");
+      } else if (!on) {
+        st.textContent = status.error ? status.text : "Entre para guardar seus dados no Google Drive e usar em qualquer aparelho.";
+        st.classList.toggle("erro", status.error);
+      } else {
+        st.textContent = "Conectado como " + meta.email + ". " + (status.text || "");
+        st.classList.toggle("erro", status.error);
+      }
+      const needReconnect = on && !tokenOk() && navigator.onLine;
+      $("cloudBanner").hidden = !needReconnect;
+      if (needReconnect) $("cloudBannerText").textContent = meta.dirty
+        ? "Há mudanças ainda não salvas no Drive. Toque em Conectar para enviar."
+        : "Toque em Conectar para buscar e salvar seus dados no Drive.";
+    }
+
+    function loadGis() {
+      if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://accounts.google.com/gsi/client";
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => { s.remove(); reject(new Error("Não foi possível carregar o login do Google. Verifique a internet.")); };
+        document.head.appendChild(s);
+      });
+    }
+
+    // Abre a janelinha do Google (precisa ser chamado a partir de um toque do usuário)
+    async function requestToken(firstTime) {
+      if (!GOOGLE_CLIENT_ID) throw new Error("Falta configurar o Client ID do Google.");
+      await loadGis();
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: SCOPES,
+          callback: resp => {
+            const p = pendingToken; pendingToken = null;
+            if (!p) return;
+            if (resp.error) return p.reject(new Error("Login cancelado ou recusado."));
+            if (!google.accounts.oauth2.hasGrantedAllScopes(resp, "https://www.googleapis.com/auth/drive.appdata"))
+              return p.reject(new Error("Para salvar no Drive, marque a permissão do Google Drive ao entrar."));
+            p.resolve(resp);
+          },
+          error_callback: err => {
+            const p = pendingToken; pendingToken = null;
+            if (p) p.reject(new Error(err && err.type === "popup_failed_to_open"
+              ? "O navegador bloqueou a janela do Google. Permita pop-ups para este site."
+              : "Login cancelado."));
+          }
+        });
+      }
+      const resp = await new Promise((resolve, reject) => {
+        pendingToken = { resolve, reject };
+        tokenClient.requestAccessToken({ prompt: firstTime ? "select_account" : "", login_hint: meta.email || undefined });
+      });
+      token = { access_token: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 };
+      writeJSON(TOKEN_KEY, token);
+      return token;
+    }
+
+    async function api(url, opts = {}) {
+      const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token.access_token } });
+      if (r.status === 401 || r.status === 403 && /auth|scope|permission/i.test(await r.clone().text())) {
+        token = null;
+        try { localStorage.removeItem(TOKEN_KEY); } catch {}
+        const e = new Error("auth"); e.auth = true; throw e;
+      }
+      if (!r.ok) { const e = new Error("Drive respondeu " + r.status); e.status = r.status; throw e; }
+      return r;
+    }
+
+    async function findFile() {
+      const q = encodeURIComponent("name='" + FILE_NAME + "' and trashed=false");
+      const r = await api(DRIVE + "?spaces=appDataFolder&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&q=" + q);
+      const files = (await r.json()).files || [];
+      return files[0] || null;
+    }
+
+    async function download(id) {
+      const r = await api(DRIVE + "/" + id + "?alt=media");
+      const j = await r.json();
+      return j && j.data ? j : { updatedAt: 0, data: j };
+    }
+
+    async function upload() {
+      const stamp = meta.localUpdatedAt || Date.now();
+      const body = JSON.stringify({ app: "minhas-tarefas", version: 1, updatedAt: stamp, data: state });
+      let r = null;
+      if (meta.fileId) {
+        try {
+          r = await api(UPLOAD + "/" + meta.fileId + "?uploadType=media&fields=id", {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body
+          });
+        } catch (e) { if (e.status !== 404) throw e; meta.fileId = ""; }
+      }
+      if (!r) {
+        const boundary = "tarefas" + Math.random().toString(36).slice(2);
+        const multipart = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+          JSON.stringify({ name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" }) +
+          "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n--" + boundary + "--";
+        r = await api(UPLOAD + "?uploadType=multipart&fields=id", {
+          method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart
+        });
+      }
+      meta.fileId = (await r.json()).id || meta.fileId;
+      meta.remoteUpdatedAt = stamp;
+      if (meta.localUpdatedAt === stamp || !meta.localUpdatedAt) { meta.dirty = false; meta.localUpdatedAt = stamp; }
+      saveMeta();
+    }
+
+    function editing() {
+      return [...document.querySelectorAll("dialog[open]")].some(d => d.id !== "settings" && d.id !== "cloudChoice");
+    }
+
+    function applyRemote(remote) {
+      try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(KEY) || ""); } catch {}
+      hideUndo();
+      state = normalizeData(remote.data);
+      ensureCoinReward();
+      store.save(state); // não marca como mudança local
+      meta.remoteUpdatedAt = remote.updatedAt || Date.now();
+      meta.localUpdatedAt = meta.remoteUpdatedAt;
+      meta.dirty = false;
+      saveMeta();
+      renderAll();
+    }
+
+    function askChoice(remote) {
+      const info = d => (d.tasks || []).length + " tarefas, " + (d.routines || []).length + " rotinas, " + (d.habits || []).length + " hábitos";
+      $("cloudChoiceInfo").textContent = "Drive: " + info(remote.data) + (remote.updatedAt ? " (salvo em " + new Date(remote.updatedAt).toLocaleString("pt-BR") + ")" : "") +
+        ". Este aparelho: " + info(state) + ".";
+      return new Promise(resolve => {
+        const dlg = $("cloudChoice");
+        const done = v => { dlg.close(); resolve(v); };
+        $("cloudUseDrive").onclick = () => done("drive");
+        $("cloudUseLocal").onclick = () => done("local");
+        dlg.oncancel = e => e.preventDefault();
+        dlg.showModal();
+      });
+    }
+
+    async function runSync(firstLink) {
+      if (!navigator.onLine) { setStatus(meta.dirty ? "Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar." : "Sem internet no momento."); return; }
+      setStatus("Sincronizando...");
+      const file = await findFile();
+      if (!file) {
+        meta.fileId = "";
+        await upload(); // Drive vazio: envia o que há no aparelho
+      } else {
+        meta.fileId = file.id;
+        const remote = await download(file.id);
+        const remoteAt = remote.updatedAt || 0;
+        const same = JSON.stringify(normalizeData(remote.data || {})) === JSON.stringify(state);
+        if (same) {
+          meta.remoteUpdatedAt = remoteAt; meta.dirty = false; meta.localUpdatedAt = Math.max(meta.localUpdatedAt, remoteAt); saveMeta();
+        } else if (!hasData(remote.data)) {
+          if (hasData(state)) await upload(); else applyRemote(remote);
+        } else if (firstLink) {
+          if (!hasData(state)) applyRemote(remote);
+          else if (await askChoice(remote) === "drive") applyRemote(remote);
+          else { meta.localUpdatedAt = Date.now(); meta.dirty = true; await upload(); }
+        } else {
+          const remoteChanged = remoteAt > meta.remoteUpdatedAt;
+          if (meta.dirty && remoteChanged) {
+            if (meta.localUpdatedAt >= remoteAt) await upload(); else applyRemote(remote);
+          } else if (meta.dirty) await upload();
+          else if (remoteChanged) { if (editing()) { again = true; } else applyRemote(remote); }
+        }
+      }
+      lastSync = Date.now();
+      setStatus("Sincronizado às " + fmtTime(lastSync) + ".");
+    }
+
+    async function sync(opts = {}) {
+      if (!linked() && !opts.firstLink) return;
+      if (busy) { again = true; return; }
+      if (!tokenOk()) {
+        if (!opts.interactive) { setStatus(meta.dirty ? "Mudanças aguardando para ir ao Drive." : ""); return; }
+        try { await requestToken(false); } catch (e) { setStatus(e.message, true); return; }
+      }
+      busy = true;
+      try {
+        await runSync(!!opts.firstLink);
+      } catch (e) {
+        if (e.auth) setStatus("A conexão com o Google expirou. Toque em Conectar.", true);
+        else if (!navigator.onLine || e instanceof TypeError) setStatus("Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar.");
+        else setStatus("Não foi possível sincronizar (" + e.message + "). Tente de novo.", true);
+      } finally {
+        busy = false;
+        render();
+        if (again) { again = false; clearTimeout(timer); timer = setTimeout(() => sync(), 3000); }
+      }
+    }
+
+    async function login() {
+      setStatus("");
+      try {
+        await requestToken(true);
+        const r = await api("https://www.googleapis.com/oauth2/v3/userinfo");
+        const info = await r.json();
+        const sameAccount = meta.email && meta.email === info.email;
+        if (!sameAccount) { meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteUpdatedAt: 0, dirty: true }; }
+        meta.email = info.email || "conta Google";
+        saveMeta();
+        await sync({ firstLink: !sameAccount });
+      } catch (e) {
+        if (!meta.email) { token = null; try { localStorage.removeItem(TOKEN_KEY); } catch {} }
+        setStatus(e.auth ? "Não foi possível entrar. Tente de novo." : e.message, true);
+      }
+    }
+
+    function logout() {
+      if (token && window.google && google.accounts && google.accounts.oauth2) {
+        try { google.accounts.oauth2.revoke(token.access_token, () => {}); } catch {}
+      }
+      token = null;
+      meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteUpdatedAt: 0, dirty: false };
+      try { localStorage.removeItem(TOKEN_KEY); } catch {}
+      saveMeta();
+      setStatus("");
+    }
+
+    function changed() {
+      meta.localUpdatedAt = Date.now();
+      meta.dirty = true;
+      saveMeta();
+      if (!linked()) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => sync(), 1500);
+    }
+
+    function start() {
+      $("cloudLogin").addEventListener("click", login);
+      $("cloudSyncNow").addEventListener("click", () => sync({ interactive: true }));
+      $("cloudBannerBtn").addEventListener("click", () => sync({ interactive: true }));
+      $("cloudLogout").addEventListener("click", logout);
+      window.addEventListener("online", () => sync());
+      window.addEventListener("offline", () => { setStatus(meta.dirty ? "Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar." : "Sem internet no momento."); });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { if (meta.dirty) { clearTimeout(timer); sync(); } }
+        else if (Date.now() - lastSync > 15000) sync();
+      });
+      setInterval(() => { if (!document.hidden && Date.now() - lastSync > 55000) sync(); }, 60000);
+      render();
+      sync();
+    }
+
+    return { start, changed, sync, render };
+  })();
+
+
   // ---------- Início ----------
   fillRoutineOptions();
   updateRoutineForm();
   persist();
   renderAll();
+  window.cloudSync.start();
 
   // ---------- Instalação no celular ----------
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
