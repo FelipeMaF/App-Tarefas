@@ -3076,8 +3076,10 @@
     const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
     // email: conta ligada; localUpdatedAt: última mudança neste aparelho;
-    // remoteUpdatedAt: versão do Drive já sincronizada; dirty: há mudança local não enviada
-    let meta = Object.assign({ email: "", fileId: "", localUpdatedAt: 0, remoteUpdatedAt: 0, dirty: false }, readJSON(META_KEY, {}));
+    // remoteVersion: versão do arquivo no Drive já sincronizada (número dado pelo próprio Drive,
+    // não depende do relógio de cada aparelho); clockOffset: diferença entre o relógio do
+    // aparelho e o do Google, usada só quando os dois lados mudaram; dirty: há mudança local não enviada
+    let meta = Object.assign({ email: "", fileId: "", localUpdatedAt: 0, remoteVersion: "", clockOffset: 0, dirty: false }, readJSON(META_KEY, {}));
     const saveMeta = () => writeJSON(META_KEY, meta);
     let token = readJSON(TOKEN_KEY, null);
     let status = { text: "", error: false };
@@ -3165,7 +3167,7 @@
     }
 
     async function api(url, opts = {}) {
-      const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token.access_token } });
+      const r = await fetch(url, { cache: "no-store", ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token.access_token } });
       if (r.status === 401 || r.status === 403 && /auth|scope|permission/i.test(await r.clone().text())) {
         token = null;
         try { localStorage.removeItem(TOKEN_KEY); } catch {}
@@ -3177,7 +3179,7 @@
 
     async function findFile() {
       const q = encodeURIComponent("name='" + FILE_NAME + "' and trashed=false");
-      const r = await api(DRIVE + "?spaces=appDataFolder&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&q=" + q);
+      const r = await api(DRIVE + "?spaces=appDataFolder&fields=files(id,modifiedTime,version)&orderBy=modifiedTime desc&q=" + q);
       const files = (await r.json()).files || [];
       return files[0] || null;
     }
@@ -3194,7 +3196,7 @@
       let r = null;
       if (meta.fileId) {
         try {
-          r = await api(UPLOAD + "/" + meta.fileId + "?uploadType=media&fields=id", {
+          r = await api(UPLOAD + "/" + meta.fileId + "?uploadType=media&fields=id,version,modifiedTime", {
             method: "PATCH", headers: { "Content-Type": "application/json" }, body
           });
         } catch (e) { if (e.status !== 404) throw e; meta.fileId = ""; }
@@ -3204,12 +3206,14 @@
         const multipart = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
           JSON.stringify({ name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" }) +
           "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n--" + boundary + "--";
-        r = await api(UPLOAD + "?uploadType=multipart&fields=id", {
+        r = await api(UPLOAD + "?uploadType=multipart&fields=id,version,modifiedTime", {
           method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart
         });
       }
-      meta.fileId = (await r.json()).id || meta.fileId;
-      meta.remoteUpdatedAt = stamp;
+      const info = await r.json();
+      meta.fileId = info.id || meta.fileId;
+      meta.remoteVersion = String(info.version || "");
+      if (info.modifiedTime) meta.clockOffset = Date.parse(info.modifiedTime) - Date.now();
       if (meta.localUpdatedAt === stamp || !meta.localUpdatedAt) { meta.dirty = false; meta.localUpdatedAt = stamp; }
       saveMeta();
     }
@@ -3218,14 +3222,14 @@
       return [...document.querySelectorAll("dialog[open]")].some(d => d.id !== "settings" && d.id !== "cloudChoice");
     }
 
-    function applyRemote(remote) {
+    function applyRemote(remote, file) {
       try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(KEY) || ""); } catch {}
       hideUndo();
       state = normalizeData(remote.data);
       ensureCoinReward();
       store.save(state); // não marca como mudança local
-      meta.remoteUpdatedAt = remote.updatedAt || Date.now();
-      meta.localUpdatedAt = meta.remoteUpdatedAt;
+      meta.remoteVersion = String(file.version || "");
+      meta.localUpdatedAt = Date.now();
       meta.dirty = false;
       saveMeta();
       renderAll();
@@ -3255,22 +3259,25 @@
       } else {
         meta.fileId = file.id;
         const remote = await download(file.id);
-        const remoteAt = remote.updatedAt || 0;
+        const remoteVersion = String(file.version || "");
         const same = JSON.stringify(normalizeData(remote.data || {})) === JSON.stringify(state);
         if (same) {
-          meta.remoteUpdatedAt = remoteAt; meta.dirty = false; meta.localUpdatedAt = Math.max(meta.localUpdatedAt, remoteAt); saveMeta();
+          meta.remoteVersion = remoteVersion; meta.dirty = false; saveMeta();
         } else if (!hasData(remote.data)) {
-          if (hasData(state)) await upload(); else applyRemote(remote);
+          if (hasData(state)) await upload(); else applyRemote(remote, file);
         } else if (firstLink) {
-          if (!hasData(state)) applyRemote(remote);
-          else if (await askChoice(remote) === "drive") applyRemote(remote);
+          if (!hasData(state)) applyRemote(remote, file);
+          else if (await askChoice(remote) === "drive") applyRemote(remote, file);
           else { meta.localUpdatedAt = Date.now(); meta.dirty = true; await upload(); }
         } else {
-          const remoteChanged = remoteAt > meta.remoteUpdatedAt;
+          // Mudou no Drive se a versão do arquivo não é a última que este aparelho viu
+          const remoteChanged = remoteVersion !== meta.remoteVersion;
           if (meta.dirty && remoteChanged) {
-            if (meta.localUpdatedAt >= remoteAt) await upload(); else applyRemote(remote);
+            // Os dois lados mudaram: vence o mais recente, comparando no relógio do Google
+            const localAt = meta.localUpdatedAt + (meta.clockOffset || 0);
+            if (localAt >= Date.parse(file.modifiedTime || 0)) await upload(); else applyRemote(remote, file);
           } else if (meta.dirty) await upload();
-          else if (remoteChanged) { if (editing()) { again = true; } else applyRemote(remote); }
+          else if (remoteChanged) { if (editing()) { again = true; } else applyRemote(remote, file); }
         }
       }
       lastSync = Date.now();
@@ -3305,7 +3312,7 @@
         const r = await api("https://www.googleapis.com/oauth2/v3/userinfo");
         const info = await r.json();
         const sameAccount = meta.email && meta.email === info.email;
-        if (!sameAccount) { meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteUpdatedAt: 0, dirty: true }; }
+        if (!sameAccount) { meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteVersion: "", clockOffset: 0, dirty: true }; }
         meta.email = info.email || "conta Google";
         saveMeta();
         await sync({ firstLink: !sameAccount });
@@ -3320,7 +3327,7 @@
         try { google.accounts.oauth2.revoke(token.access_token, () => {}); } catch {}
       }
       token = null;
-      meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteUpdatedAt: 0, dirty: false };
+      meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteVersion: "", clockOffset: 0, dirty: false };
       try { localStorage.removeItem(TOKEN_KEY); } catch {}
       saveMeta();
       setStatus("");
@@ -3368,7 +3375,7 @@
 
   // ---------- Versão e atualização ----------
   // Ao publicar uma mudança, aumente APP_VERSION (ano.mês.dia.número do dia).
-  const APP_VERSION = "2026.11.29.1";
+  const APP_VERSION = "2026.11.30.1";
   (() => {
     $("appVersion").textContent = "Versão " + APP_VERSION;
     if (!location.protocol.startsWith("http")) return;
