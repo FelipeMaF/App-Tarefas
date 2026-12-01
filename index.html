@@ -294,6 +294,43 @@
   }
   li.item.removing { opacity: 0; transform: translateX(12px); }
 
+  /* Alça de pontinhos para arrastar e reordenar */
+  .drag-handle {
+    flex-shrink: 0;
+    width: 20px;
+    height: 36px;
+    margin: 0 -6px 0 -10px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    opacity: .6;
+    cursor: grab;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .drag-handle svg { width: 18px; height: 18px; pointer-events: none; }
+  .drag-handle:hover, .drag-handle:focus-visible { opacity: 1; background: var(--border); }
+  .sub .drag-handle { width: 18px; height: 28px; margin: 0 -4px 0 -6px; }
+  .sub .drag-handle svg { width: 16px; height: 16px; }
+  .dragging {
+    position: relative;
+    z-index: 30;
+    transition: none !important;
+    animation: none !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+    cursor: grabbing;
+  }
+  .sub.dragging { background: var(--surface); border-radius: 8px; }
+  body.is-dragging, body.is-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+  .task-card .checklist { margin-left: 52px; flex-basis: calc(100% - 52px); }
+
   .check {
     width: 24px;
     height: 24px;
@@ -805,7 +842,13 @@
           <option value="daily">Todo dia</option>
           <option value="weekly">Semanal</option>
           <option value="monthly">Mensal</option>
+          <option value="timesMonth">Vezes no mês</option>
         </select>
+      </div>
+
+      <div id="timesMonthBox" class="row" hidden>
+        <input type="number" id="monthTimes" class="field" min="1" max="31" value="1" style="width:90px" aria-label="Quantas vezes por mês">
+        <span>vezes por mês</span>
       </div>
 
       <div id="weeklyBox" class="days row" hidden></div>
@@ -1063,12 +1106,33 @@
       }
       return d.getDay() === r.weekday && Math.ceil(d.getDate() / 7) === r.nth;
     }
+    // Vezes no mês: aparece todo dia até ser feita o número de vezes do mês
+    if (r.freq === "timesMonth") return monthDoneCount(r, d, false) < (r.times || 1);
     return false;
+  }
+
+  // Quantas vezes a rotina foi feita no mês do dia d (antes dele, ou até ele)
+  function monthDoneCount(r, d, includeDay) {
+    const key = todayKey(d);
+    const prefix = key.slice(0, 8);
+    let n = 0;
+    for (const k in state.completions) {
+      if (!k.startsWith(prefix) || (includeDay ? k > key : k >= key)) continue;
+      if (state.completions[k].includes(r.id)) n++;
+    }
+    return n;
+  }
+
+  // Vezes no mês: só conta como atrasada no último dia do mês, se faltou alguma vez
+  function timesMonthMissed(r, d) {
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return d.getDate() === last && monthDoneCount(r, d, true) < (r.times || 1);
   }
 
   function describeRoutine(r) {
     if (r.freq === "daily") return "Todo dia";
     if (r.freq === "weekly") return "Toda semana: " + r.days.map(i => DAYS[i]).join(", ");
+    if (r.freq === "timesMonth") return (r.times || 1) === 1 ? "1 vez por mês" : `${r.times} vezes por mês`;
     if (r.mode === "day") return r.day > 28 ? `Todo dia ${r.day} do mês (ou o último dia, se o mês for mais curto)` : `Todo dia ${r.day} do mês`;
     return `Todo ${ORDINALS[r.nth - 1]} ${WEEKDAYS[r.weekday]} do mês`;
   }
@@ -1082,8 +1146,113 @@
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+    grip: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5.5" r="1.7"/><circle cx="15" cy="5.5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18.5" r="1.7"/><circle cx="15" cy="18.5" r="1.7"/></svg>'
   };
+
+  // ---------- Arrastar para reordenar (mouse e toque) ----------
+  // Segurar a alça de pontinhos e arrastar move o item dentro da própria lista.
+  // Itens que podem ser movidos têm data-sort-id. onDrop recebe os ids na nova ordem.
+  function dragHandle(item, label, onDrop) {
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "drag-handle";
+    handle.setAttribute("aria-label", label + " (use as setas para cima e para baixo)");
+    handle.title = label;
+    handle.innerHTML = icons.grip;
+    const order = list => [...list.children].filter(el => el.dataset.sortId).map(el => el.dataset.sortId);
+
+    handle.addEventListener("click", e => e.stopPropagation());
+    handle.addEventListener("keydown", e => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const ids = order(item.parentNode);
+      const i = ids.indexOf(item.dataset.sortId);
+      const j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      const id = item.dataset.sortId;
+      onDrop(ids);
+      const again = document.querySelector(`[data-sort-id="${id}"] > .drag-handle`);
+      if (again) again.focus();
+    });
+
+    handle.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const list = item.parentNode;
+      const before = order(list).join(",");
+      const grab = e.clientY - item.getBoundingClientRect().top;
+      const scroller = item.closest("dialog");
+      let y = e.clientY;
+      try { handle.setPointerCapture(e.pointerId); } catch {}
+      item.classList.add("dragging");
+      document.body.classList.add("is-dragging");
+
+      const place = () => {
+        item.style.transform = "";
+        const center = y - grab + item.offsetHeight / 2;
+        const sibs = [...list.children].filter(el => el !== item && el.dataset.sortId);
+        const next = sibs.find(el => {
+          const r = el.getBoundingClientRect();
+          return center < r.top + r.height / 2;
+        });
+        if (next) {
+          if (item.nextElementSibling !== next) list.insertBefore(item, next);
+        } else if (sibs.length) {
+          const last = sibs[sibs.length - 1];
+          if (last.nextElementSibling !== item) last.after(item);
+        }
+        const top = item.getBoundingClientRect().top;
+        item.style.transform = `translateY(${y - grab - top}px)`;
+      };
+
+      // Perto da borda da tela, rola sozinho para dar para levar o item mais longe
+      const timer = setInterval(() => {
+        const edge = 70;
+        const box = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+        let dy = 0;
+        if (y < box.top + edge) dy = -10;
+        else if (y > box.bottom - edge) dy = 10;
+        if (!dy) return;
+        if (scroller) scroller.scrollTop += dy; else window.scrollBy(0, dy);
+        place();
+      }, 16);
+
+      const move = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
+      const end = () => {
+        clearInterval(timer);
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        item.classList.remove("dragging");
+        item.style.transform = "";
+        document.body.classList.remove("is-dragging");
+        const ids = order(list);
+        if (ids.join(",") !== before) {
+          sounds.check();
+          onDrop(ids);
+        }
+      };
+      // Na janela (e não na alça): mover o item na página pode soltar a captura do ponteiro
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    });
+    return handle;
+  }
+
+  // Coloca os itens de "list" na ordem dos ids (os que não estão em ids ficam no lugar)
+  function applyOrder(list, ids) {
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    const slots = [];
+    list.forEach((x, i) => { if (pos.has(x.id)) slots.push(i); });
+    const moved = list.filter(x => pos.has(x.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id));
+    const out = [...list];
+    slots.forEach((slot, i) => { out[slot] = moved[i]; });
+    return out;
+  }
 
   // Com uma janela aberta, o aviso aparece dentro dela (fora, ficaria atrás do fundo escuro)
   const noticeHome = notice.parentNode;
@@ -1174,11 +1343,23 @@
   // Pendentes primeiro, pelo prazo mais próximo (sem prazo depois); concluídas no fim.
   // Empates mantêm a ordem de criação (mais nova primeiro).
   function sortTasks(list) {
+    // Depois que a pessoa arrasta um card, vale a ordem dela (concluídas continuam no fim)
+    if (state.manualOrder) return [...list].sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
     const rank = t => (t.done ? 2 : t.deadline ? 0 : 1);
     return [...list].sort((a, b) =>
       rank(a) - rank(b) ||
       (rank(a) === 0 ? a.deadline.localeCompare(b.deadline) : 0)
     );
+  }
+
+  function reorderTasks(ids) {
+    if (!state.manualOrder) {
+      state.tasks = sortTasks(state.tasks);
+      state.manualOrder = true;
+    }
+    state.tasks = applyOrder(state.tasks, ids);
+    persist();
+    renderTasks();
   }
 
   function renderTasks() {
@@ -1224,6 +1405,12 @@
     task.subtasks.forEach(sub => {
       const row = document.createElement("div");
       row.className = "sub" + (sub.done ? " done" : "");
+      row.dataset.sortId = sub.id;
+      const grip = dragHandle(row, "Arrastar para mover a subtarefa", ids => {
+        task.subtasks = applyOrder(task.subtasks, ids);
+        persist();
+        renderTasks();
+      });
       const cb = document.createElement("button");
       cb.className = "check small";
       cb.type = "button";
@@ -1241,7 +1428,7 @@
       const txt = document.createElement("span");
       txt.className = "title";
       txt.textContent = sub.text;
-      row.append(cb, txt);
+      row.append(grip, cb, txt);
       box.appendChild(row);
     });
     return box;
@@ -1287,6 +1474,7 @@
     const expanded = expandedTasks.has(task.id);
     li.className = "item task-card" + (task.done ? " done" : "") + (overdue ? " overdue" : "");
     li.dataset.taskId = task.id;
+    li.dataset.sortId = task.id;
 
     const check = document.createElement("button");
     check.className = "check";
@@ -1389,7 +1577,7 @@
       }, 200);
     });
 
-    li.append(check, body, editBtn, delBtn);
+    li.append(dragHandle(li, "Arrastar para mover a tarefa", reorderTasks), check, body, editBtn, delBtn);
 
     if (expanded && task.subtasks && task.subtasks.length) li.appendChild(buildSubtaskToggles(task));
 
@@ -1526,6 +1714,11 @@
     tfSubs.forEach(sub => {
       const row = document.createElement("div");
       row.className = "sub";
+      row.dataset.sortId = sub.id;
+      const grip = dragHandle(row, "Arrastar para mover a subtarefa", ids => {
+        tfSubs = applyOrder(tfSubs, ids);
+        renderTfSubs();
+      });
       const txt = document.createElement("span");
       txt.className = "title";
       txt.textContent = sub.text;
@@ -1538,7 +1731,7 @@
         tfSubs = tfSubs.filter(x => x.id !== sub.id);
         renderTfSubs();
       });
-      row.append(txt, del);
+      row.append(grip, txt, del);
       box.appendChild(row);
     });
 
@@ -2332,7 +2525,8 @@
       d.setDate(start.getDate() - offset);
       const key = todayKey(d);
 
-      const items = state.routines.filter(r => appliesOn(r, d) && existedOn(r, d) && !isDone(r, key));
+      const items = state.routines.filter(r =>
+        (r.freq === "timesMonth" ? timesMonthMissed(r, d) : appliesOn(r, d)) && existedOn(r, d) && !isDone(r, key));
       if (!items.length) continue;
 
       const group = document.createElement("div");
@@ -2363,6 +2557,8 @@
     // Apenas a próxima ocorrência de cada rotina (procura até 62 dias à frente)
     const byDay = new Map();
     state.routines.forEach(r => {
+      // Vezes no mês que ainda falta fazer já aparece em Hoje
+      if (r.freq === "timesMonth" && appliesOn(r, start)) return;
       for (let offset = 1; offset <= 62; offset++) {
         const d = new Date(start);
         d.setDate(start.getDate() + offset);
@@ -2418,6 +2614,9 @@
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.textContent = describeRoutine(r) + coinLabel(r.coins);
+    if (r.freq === "timesMonth") {
+      meta.textContent += ` · feita ${monthDoneCount(r, parseKey(key), true)} de ${r.times || 1} neste mês`;
+    }
 
     const body = document.createElement("div");
     body.className = "body";
@@ -2497,6 +2696,7 @@
     const mode = $("monthMode").value;
     $("weeklyBox").hidden = freq !== "weekly";
     $("monthlyBox").hidden = freq !== "monthly";
+    $("timesMonthBox").hidden = freq !== "timesMonth";
     $("monthDayBox").hidden = mode !== "day";
     $("monthNthBox").hidden = mode !== "nth";
   }
@@ -2520,6 +2720,7 @@
         $("monthWeekday").value = r.weekday;
       }
     }
+    if (r.freq === "timesMonth") $("monthTimes").value = r.times || 1;
     routineCoins = buildCoinPicker($("routineCoinBox"), r.coins || 0);
     $("routineSubmit").textContent = "Salvar alterações";
     $("routineDialogTitle").textContent = "Editar rotina";
@@ -2588,6 +2789,15 @@
         routine.nth = Number($("monthNth").value);
         routine.weekday = Number($("monthWeekday").value);
       }
+    }
+
+    if (freq === "timesMonth") {
+      const times = Number($("monthTimes").value);
+      if (!Number.isInteger(times) || times < 1 || times > 31) {
+        showNotice("Informe quantas vezes por mês, entre 1 e 31.");
+        return;
+      }
+      routine.times = times;
     }
 
     if (existing) {
@@ -3375,7 +3585,7 @@
 
   // ---------- Versão e atualização ----------
   // Ao publicar uma mudança, aumente APP_VERSION (ano.mês.dia.número do dia).
-  const APP_VERSION = "2026.11.30.1";
+  const APP_VERSION = "2026.11.30.2";
   (() => {
     $("appVersion").textContent = "Versão " + APP_VERSION;
     if (!location.protocol.startsWith("http")) return;
