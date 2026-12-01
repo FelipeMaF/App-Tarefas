@@ -1173,7 +1173,7 @@
       [ids[i], ids[j]] = [ids[j], ids[i]];
       const id = item.dataset.sortId;
       onDrop(ids);
-      const again = document.querySelector(`[data-sort-id="${id}"] > .drag-handle`);
+      const again = document.querySelector(`[data-sort-id="${id}"] .drag-handle`);
       if (again) again.focus();
     });
 
@@ -2125,13 +2125,12 @@
     list.replaceChildren();
     renderCoinBalance();
     // Moedas ficam só no saldo do topo, não na lista
-    const sorted = state.rewards.filter(rw => !rw.isCoin).sort(
-      (a, b) => a.text.localeCompare(b.text, "pt-BR")
-    );
+    const sorted = sortRewards(state.rewards.filter(rw => !rw.isCoin));
 
     sorted.forEach(rw => {
       const li = document.createElement("li");
       li.className = "item reward-item";
+      li.dataset.sortId = rw.id;
       const qty = rw.qty || 0;
       const editing = qtyEditId === rw.id;
       const isCoin = !!rw.isCoin;
@@ -2311,11 +2310,27 @@
       side.append(editBtn);
       if (!isCoin) side.appendChild(delBtn);
 
-      li.append(col, side);
+      li.append(dragHandle(li, "Arrastar para mover a recompensa", reorderRewards), col, side);
       list.appendChild(li);
     });
 
     $("rewardEmpty").hidden = sorted.length > 0;
+  }
+
+  // Ordem alfabética até a primeira vez que Felipe arrasta uma recompensa; depois, a ordem dele
+  function sortRewards(list) {
+    if (state.rewardsManualOrder) return [...list];
+    return [...list].sort((a, b) => a.text.localeCompare(b.text, "pt-BR"));
+  }
+
+  function reorderRewards(ids) {
+    if (!state.rewardsManualOrder) {
+      state.rewards = sortRewards(state.rewards);
+      state.rewardsManualOrder = true;
+    }
+    state.rewards = applyOrder(state.rewards, ids);
+    persist();
+    renderRewards();
   }
 
   // ---------- Aba Rotina ----------
@@ -2356,10 +2371,28 @@
     $("progressBar").style.width = todays.length ? (doneCount / todays.length * 100) + "%" : "0%";
     $("progressText").textContent = todays.length ? `${doneCount} de ${todays.length} feitas hoje` : "";
 
-    todays.forEach(r => list.appendChild(createRoutineItem(r, isDone(r, key))));
+    todays.forEach(r => {
+      const li = createRoutineItem(r, isDone(r, key));
+      li.dataset.sortId = r.id;
+      li.prepend(dragHandle(li, "Arrastar para mover a rotina", reorderRoutines));
+      list.appendChild(li);
+    });
     $("routineEmpty").hidden = todays.length > 0;
     renderPast();
     renderUpcoming();
+  }
+
+  // As rotinas seguem a ordem do array (a mesma em Atrasadas e Próximos dias)
+  function reorderRoutines(ids) {
+    state.routines = applyOrder(state.routines, ids);
+    persist();
+    renderRoutine();
+  }
+
+  function reorderHabits(ids) {
+    state.habits = applyOrder(state.habits, ids);
+    persist();
+    renderHabits();
   }
 
   // ---------- Justificativas ----------
@@ -2959,6 +2992,7 @@
     state.habits.forEach(h => {
       const li = document.createElement("li");
       li.className = "habit-card" + (weekComplete(h) ? " week-done" : "");
+      li.dataset.sortId = h.id;
 
       const head = document.createElement("div");
       head.className = "habit-head";
@@ -3012,7 +3046,7 @@
         }, 200);
       });
 
-      head.append(icon, body, streak, editBtn, delBtn);
+      head.append(dragHandle(li, "Arrastar para mover o hábito", reorderHabits), icon, body, streak, editBtn, delBtn);
 
       const row = document.createElement("div");
       row.className = "week";
@@ -3585,7 +3619,7 @@
 
   // ---------- Versão e atualização ----------
   // Ao publicar uma mudança, aumente APP_VERSION (ano.mês.dia.número do dia).
-  const APP_VERSION = "2026.11.30.2";
+  const APP_VERSION = "2026.12.01.1";
   (() => {
     $("appVersion").textContent = "Versão " + APP_VERSION;
     if (!location.protocol.startsWith("http")) return;
