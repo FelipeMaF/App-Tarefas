@@ -794,6 +794,12 @@
           <button type="button" class="justify-btn" id="tfClearDeadline">Sem prazo</button>
         </div>
       </label>
+      <label class="tf-label" id="tfDeadlineTimeBox" hidden>Horário (opcional)
+        <div class="row">
+          <input type="time" id="tfDeadlineTime" class="field">
+          <button type="button" class="justify-btn" id="tfClearDeadlineTime">Sem horário</button>
+        </div>
+      </label>
       <label class="reward-toggle"><input type="checkbox" id="tfHasChecklist"><span>Subtarefas</span></label>
       <div id="tfSubsBox" class="task-reward-box" hidden></div>
       <label class="reward-toggle"><input type="checkbox" id="tfHasReward"><span>Tem recompensa</span></label>
@@ -1348,7 +1354,7 @@
     const rank = t => (t.done ? 2 : t.deadline ? 0 : 1);
     return [...list].sort((a, b) =>
       rank(a) - rank(b) ||
-      (rank(a) === 0 ? a.deadline.localeCompare(b.deadline) : 0)
+      (rank(a) === 0 ? (a.deadline + (a.deadlineTime || "24:00")).localeCompare(b.deadline + (b.deadlineTime || "24:00")) : 0)
     );
   }
 
@@ -1449,17 +1455,37 @@
     renderTasks();
   });
 
+  // Prazos seguem o horário de Brasília (America/Sao_Paulo), mesmo se o aparelho estiver em outro fuso.
+  // Sem horário: atrasa só no dia seguinte. Com horário: atrasa depois desse horário.
+  const DEADLINE_TZ = "America/Sao_Paulo";
+  function deadlineNow() {
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: DEADLINE_TZ, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+      return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+    } catch {
+      const d = new Date();
+      return { date: todayKey(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+    }
+  }
+
   function isOverdue(task) {
-    return !!task.deadline && !task.done && task.deadline < todayKey();
+    if (!task.deadline || task.done) return false;
+    const now = deadlineNow();
+    if (task.deadline < now.date) return true;
+    return task.deadline === now.date && !!task.deadlineTime && now.time > task.deadlineTime;
   }
 
   function hasChecklistOn(task) {
     return !!(task.hasChecklist || (task.subtasks && task.subtasks.length));
   }
 
-  function formatDeadline(d) {
+  function formatDeadline(d, time) {
     const [y, m, day] = d.split("-");
-    return `${day}/${m}/${y}`;
+    return `${day}/${m}/${y}` + (time ? ` às ${time}` : "");
   }
 
   function abbreviate(text) {
@@ -1546,7 +1572,7 @@
     if (task.deadline) {
       const dl = document.createElement("div");
       dl.className = "meta deadline" + (overdue ? " overdue" : "");
-      dl.textContent = (overdue ? "Atrasada · " : "Prazo: ") + formatDeadline(task.deadline);
+      dl.textContent = (overdue ? "Atrasada · " : "Prazo: ") + formatDeadline(task.deadline, task.deadlineTime);
       footer.appendChild(dl);
     }
 
@@ -1609,6 +1635,8 @@
     $("tfName").value = task ? task.text : "";
     $("tfDesc").value = task ? (task.description || "") : "";
     $("tfDeadline").value = task && task.deadline ? task.deadline : "";
+    $("tfDeadlineTime").value = task && task.deadline && task.deadlineTime ? task.deadlineTime : "";
+    updateDeadlineTimeBox();
     $("tfHasChecklist").checked = !!(task && hasChecklistOn(task));
     tfSubs = task && task.subtasks ? task.subtasks.map(s => ({ ...s })) : [];
     $("tfHasReward").checked = !!(task && task.hasReward);
@@ -1769,7 +1797,16 @@
     renderTfReward(task);
   });
 
-  $("tfClearDeadline").addEventListener("click", () => { $("tfDeadline").value = ""; });
+  // O horário só aparece depois de escolher a data do prazo
+  function updateDeadlineTimeBox() {
+    const has = !!$("tfDeadline").value;
+    $("tfDeadlineTimeBox").hidden = !has;
+    if (!has) $("tfDeadlineTime").value = "";
+  }
+  $("tfClearDeadline").addEventListener("click", () => { $("tfDeadline").value = ""; updateDeadlineTimeBox(); });
+  $("tfDeadline").addEventListener("input", updateDeadlineTimeBox);
+  $("tfDeadline").addEventListener("change", updateDeadlineTimeBox);
+  $("tfClearDeadlineTime").addEventListener("click", () => { $("tfDeadlineTime").value = ""; });
   $("tfCancel").addEventListener("click", () => $("taskDialog").close());
 
   $("taskForm").addEventListener("submit", e => {
@@ -1803,6 +1840,7 @@
       text,
       description: $("tfDesc").value.trim(),
       deadline: $("tfDeadline").value || null,
+      deadlineTime: ($("tfDeadline").value && $("tfDeadlineTime").value) || null,
       hasChecklist: $("tfHasChecklist").checked,
       subtasks: $("tfHasChecklist").checked ? tfSubs : [],
       hasReward,
@@ -3293,9 +3331,17 @@
   // ---------- Virada do dia ----------
   // Com a página aberta depois da meia-noite, a Rotina, os Hábitos e os atrasos passam para o novo dia
   let shownDay = todayKey();
+  const overdueKey = () => state.tasks.filter(isOverdue).map(t => t.id).join(",");
+  let shownOverdue = overdueKey();
   function checkNewDay() {
-    if (todayKey() === shownDay) return;
+    if (todayKey() === shownDay) {
+      // Prazo com horário que acabou de passar: atualiza a lista de tarefas
+      const k = overdueKey();
+      if (k !== shownOverdue) { shownOverdue = k; renderTasks(); }
+      return;
+    }
     shownDay = todayKey();
+    shownOverdue = overdueKey();
     renderAll();
   }
   setInterval(checkNewDay, 30000);
@@ -3619,7 +3665,7 @@
 
   // ---------- Versão e atualização ----------
   // Ao publicar uma mudança, aumente APP_VERSION (ano.mês.dia.número do dia).
-  const APP_VERSION = "2026.12.01.1";
+  const APP_VERSION = "2026.12.03.1";
   (() => {
     $("appVersion").textContent = "Versão " + APP_VERSION;
     if (!location.protocol.startsWith("http")) return;
