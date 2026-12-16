@@ -774,6 +774,7 @@
     <button type="button" data-tab="routine" aria-label="Rotina" title="Rotina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/><path d="M12 7v5l3 2"/></svg></button>
     <button type="button" data-tab="habits" aria-label="Hábitos" title="Hábitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-1 1-3 0-9z"/></svg></button>
     <button type="button" data-tab="rewards" aria-label="Recompensas" title="Recompensas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></button>
+    <button type="button" data-tab="statistics" aria-label="Estatísticas" title="Estatísticas"><svg viewBox="0 0 24 24" fill="nome" stroke="currentColor"stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 16v-5"/><path d="M13 16V7"/><path d="M18 16V4"/></svg></button>
   </nav>
 
   <p class="notice" id="notice" hidden></p>
@@ -830,6 +831,26 @@
     <p class="empty" id="taskEmpty" hidden>Nenhuma tarefa por aqui.</p>
   </section>
 
+  <!-- ===== Aba Estatísticas ===== -->
+  <section id="viewStatistics" hidden>
+    <div class="progress-card">
+        <h2>Visão geral das tarefas</h2>
+
+        <p>Total: <strong id="statsTotal">0</strong></p>
+        <p>Concluídas: <strong id="statsDone">0</strong></p>
+        <p>Pendentes: <strong id="statsPending">0</strong></p>
+        <p>Atrasadas: <strong id="statsOverdue">0</strong></p>
+
+        <p>Taxa de conclusão: 
+            <strong id="statsRate">0%</strong>
+        </p>
+
+        <div class="progress">
+            <span id="statsProgress"></span>
+        </div>
+    </div>
+  </section>
+  
   <!-- ===== Aba Rotina ===== -->
   <section id="viewRoutine" hidden>
     <div class="progress-card">
@@ -1309,7 +1330,8 @@
     tasks: ["Minhas Tarefas", "Organize o seu dia, uma tarefa por vez."],
     routine: ["Minha Rotina", "O que se repete no seu dia a dia."],
     habits: ["Meus Hábitos", "Pequenos passos, todos os dias."],
-    rewards: ["Recompensas", "Troque suas moedas por prêmios."]
+    rewards: ["Recompensas", "Troque suas moedas por prêmios."],
+    statistics: ["Minhas Estatísticas", "Acompanhe sua evolução."]
   };
 
   function showTab(name) {
@@ -1326,8 +1348,10 @@
     $("viewRoutine").hidden = name !== "routine";
     $("viewHabits").hidden = name !== "habits";
     $("viewRewards").hidden = name !== "rewards";
+    $("viewStatistics").hidden = name !== "statistics";
     if (name === "rewards") renderRewards();
     if (name === "habits") renderHabits();
+    if (name === "statistics") renderStatistics();
     showNotice("");
   }
 
@@ -1336,6 +1360,38 @@
     renderRewards();
     renderRoutine();
     renderHabits();
+  }
+
+  // ---------- Estatísticas ----------
+  function calculateTaskStatistics(tasks) {
+    const total = tasks.length;
+    const done = tasks.filter(t => t.done).length;
+    const pending = total - done;
+    const overdue = tasks.filter(isOverdue).length;
+
+    const rate = total > 0
+        ? (done / total) * 100
+        : 0;
+
+    return {
+        total,
+        done,
+        pending,
+        overdue,
+        rate
+    };
+  }
+
+  function renderStatistics() {
+    const stats = calculateTaskStatistics(state.tasks);
+
+    $("statsTotal").textContent = stats.total;
+    $("statsDone").textContent = stats.done;
+    $("statsPending").textContent = stats.pending;
+    $("statsOverdue").textContent = stats.overdue;
+    $("statsRate").textContent = stats.rate.toFixed(1) + "%";
+
+    $("statsProgress").style.width = stats.rate + "%";
   }
 
   // ---------- Aba Tarefas ----------
@@ -1396,11 +1452,26 @@
   });
   let focusSubTask = null;
 
+  function setTaskDone(task, done) {
+    const wasDone = task.done;
+
+    task.done = done;
+
+    if (done && !wasDone) {
+        task.completedAt = Date.now();
+    } else if (!done) {
+        task.completedAt = null;
+    }
+  }
+
   function syncTask(task) {
     if (task.subtasks && task.subtasks.length) {
-      task.done = task.subtasks.every(s => s.done);
+        setTaskDone(
+            task,
+            task.subtasks.every(s => s.done)
+        );
     }
-    // Concluir pela última subtarefa credita a recompensa igual ao botão principal
+
     syncTaskReward(task);
   }
 
@@ -1508,7 +1579,7 @@
     check.setAttribute("aria-label", task.done ? "Marcar como pendente" : "Marcar como concluída");
     check.innerHTML = icons.check;
     check.addEventListener("click", () => {
-      task.done = !task.done;
+      setTaskDone(task, !task.done);
       syncTaskReward(task);
       if (task.subtasks) task.subtasks.forEach(s => { s.done = task.done; });
       if (!task.done) sounds.uncheck();
@@ -1860,7 +1931,7 @@
         if (rewardChanged) syncTaskReward(task);
       }
     } else {
-      const created = { id: newId(), done: false, createdAt: Date.now(), ...fields };
+      const created = { id: newId(), done: false, createdAt: Date.now(), completedAt: null, ...fields };
       syncTask(created);
       state.tasks.unshift(created);
       sounds.add();
@@ -3747,6 +3818,7 @@
       try { localStorage.setItem(DISMISS_KEY, "1"); } catch (e) {}
     });
   })();
+
 </script>
 </body>
 </html>
