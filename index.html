@@ -1452,11 +1452,26 @@
   });
   let focusSubTask = null;
 
+  function setTaskDone(task, done) {
+    const wasDone = task.done;
+
+    task.done = done;
+
+    if (done && !wasDone) {
+        task.completedAt = Date.now();
+    } else if (!done) {
+        task.completedAt = null;
+    }
+  }
+
   function syncTask(task) {
     if (task.subtasks && task.subtasks.length) {
-      task.done = task.subtasks.every(s => s.done);
+        setTaskDone(
+            task,
+            task.subtasks.every(s => s.done)
+        );
     }
-    // Concluir pela última subtarefa credita a recompensa igual ao botão principal
+
     syncTaskReward(task);
   }
 
@@ -1564,7 +1579,7 @@
     check.setAttribute("aria-label", task.done ? "Marcar como pendente" : "Marcar como concluída");
     check.innerHTML = icons.check;
     check.addEventListener("click", () => {
-      task.done = !task.done;
+      setTaskDone(task, !task.done);
       syncTaskReward(task);
       if (task.subtasks) task.subtasks.forEach(s => { s.done = task.done; });
       if (!task.done) sounds.uncheck();
@@ -1916,7 +1931,7 @@
         if (rewardChanged) syncTaskReward(task);
       }
     } else {
-      const created = { id: newId(), done: false, createdAt: Date.now(), ...fields };
+      const created = { id: newId(), done: false, createdAt: Date.now(), completedAt: null, ...fields };
       syncTask(created);
       state.tasks.unshift(created);
       sounds.add();
@@ -3803,9 +3818,6 @@
       try { localStorage.setItem(DISMISS_KEY, "1"); } catch (e) {}
     });
   })();
-
-
-
 
 </script>
 </body>
