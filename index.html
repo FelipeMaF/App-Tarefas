@@ -868,6 +868,41 @@
         <strong id="statsAvgTime">Sem dados</strong>
     </p>
   </div>
+  <div class="progress-card">
+    <h2>Desempenho das rotinas</h2>
+
+    <p class="progress-text">
+        Últimos 7 dias — rotinas com dias definidos
+    </p>
+
+    <p>Previstas:
+        <strong id="statsRoutineTotal">0</strong>
+    </p>
+
+    <p>Concluídas:
+        <strong id="statsRoutineDone">0</strong>
+    </p>
+
+    <p>Não realizadas:
+        <strong id="statsRoutineMissed">0</strong>
+    </p>
+
+    <p>Justificadas:
+        <strong id="statsRoutineJustified">0</strong>
+    </p>
+
+    <p>Pendentes hoje:
+        <strong id="statsRoutinePending">0</strong>
+    </p>
+
+    <p>Taxa de cumprimento:
+        <strong id="statsRoutineRate">Sem dados</strong>
+    </p>
+
+    <div class="progress">
+        <span id="statsRoutineProgress"></span>
+    </div>
+  </div>
   </section>
   
   <!-- ===== Aba Rotina ===== -->
@@ -1383,6 +1418,21 @@
 
     $("statsAvgTime").textContent =
     formatDuration(month.averageTime);
+
+    const routines = calculateRoutineStatistics(state, 7);
+
+    $("statsRoutineTotal").textContent = routines.total;
+    $("statsRoutineDone").textContent = routines.done;
+    $("statsRoutineMissed").textContent = routines.missed;
+    $("statsRoutineJustified").textContent = routines.justified;
+    $("statsRoutinePending").textContent = routines.pending;
+
+    $("statsRoutineRate").textContent = routines.rate === null
+      ? "Sem dados"
+      : routines.rate.toFixed(1) + "%";
+
+    $("statsRoutineProgress").style.width =
+      (routines.rate ?? 0) + "%";
   }
 
   function renderAll() {
@@ -1498,6 +1548,66 @@
     $("statsRate").textContent = stats.rate.toFixed(1) + "%";
 
     $("statsProgress").style.width = stats.rate + "%";
+  }
+
+  function calculateRoutineStatistics(data, days = 7, now = new Date()) {
+    const result = {
+        total: 0,
+        done: 0,
+        missed: 0,
+        justified: 0,
+        pending: 0,
+        rate: null
+    };
+
+    const today = todayKey(now);
+
+    for (let i = days - 1; i >= 0; i--) {
+        const date = new Date(now);
+
+        date.setHours(0, 0, 0, 0);
+        date.setDate(date.getDate() - i);
+
+        const key = todayKey(date);
+
+        data.routines.forEach(routine => {
+            if (routine.freq === "timesMonth") return;
+
+            if (!existedOn(routine, date)) return;
+
+            if (!appliesOn(routine, date)) return;
+
+            result.total++;
+
+            const completed =
+                (data.completions[key] || [])
+                    .includes(routine.id);
+
+            const justified =
+                !!data.justifications[key]?.[routine.id];
+
+            if (completed) {
+                result.done++;
+            } else if (key === today) {
+                result.pending++;
+            } else if (justified) {
+                result.justified++;
+            } else {
+                result.missed++;
+            }
+        });
+    }
+
+    const evaluated =
+        result.done +
+        result.missed +
+        result.justified;
+
+    result.rate = evaluated > 0
+        ? result.done / evaluated * 100
+        : null;
+
+    return result;
   }
 
   // ---------- Aba Tarefas ----------
