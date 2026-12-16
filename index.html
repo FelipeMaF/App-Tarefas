@@ -849,6 +849,25 @@
             <span id="statsProgress"></span>
         </div>
     </div>
+    <div class="progress-card">
+    <h2>Histórico de produtividade</h2>
+
+    <p>Concluídas hoje:
+        <strong id="statsToday">0</strong>
+    </p>
+
+    <p>Últimos 7 dias:
+        <strong id="statsWeek">0</strong>
+    </p>
+
+    <p>Últimos 30 dias:
+        <strong id="statsMonth">0</strong>
+    </p>
+
+    <p>Tempo médio de conclusão (30 dias):
+        <strong id="statsAvgTime">Sem dados</strong>
+    </p>
+  </div>
   </section>
   
   <!-- ===== Aba Rotina ===== -->
@@ -1353,6 +1372,17 @@
     if (name === "habits") renderHabits();
     if (name === "statistics") renderStatistics();
     showNotice("");
+
+    const today = calculateTaskHistory(state.tasks, 1);
+    const week = calculateTaskHistory(state.tasks, 7);
+    const month = calculateTaskHistory(state.tasks, 30);
+
+    $("statsToday").textContent = today.total;
+    $("statsWeek").textContent = week.total;
+    $("statsMonth").textContent = month.total;
+
+    $("statsAvgTime").textContent =
+    formatDuration(month.averageTime);
   }
 
   function renderAll() {
@@ -1380,6 +1410,82 @@
         overdue,
         rate
     };
+  }
+
+  function calculateTaskHistory(tasks, days = 7) {
+    const now = new Date();
+
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+
+    const completed = tasks.filter(task =>
+        task.done &&
+        Number.isFinite(task.completedAt) &&
+        task.completedAt >= start.getTime() &&
+        task.completedAt <= now.getTime()
+    );
+
+    const durations = completed
+        .filter(task =>
+            Number.isFinite(task.createdAt) &&
+            task.completedAt >= task.createdAt
+        )
+        .map(task => task.completedAt - task.createdAt);
+
+    const averageTime = durations.length
+        ? durations.reduce((sum, time) => sum + time, 0)
+            / durations.length
+        : null;
+
+    return {
+        total: completed.length,
+        averageTime
+    };
+  }
+
+  function formatDuration(ms) {
+    if (ms === null) return "Sem dados";
+
+    const seconds = Math.floor(ms / 1000);
+
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${minutes}min`;
+    if (minutes > 0) return `${minutes}min ${secs}s`;
+
+    return `${secs}s`;
+  }
+
+  function groupTasksByDay(tasks, days = 7) {
+    const result = {};
+    const now = new Date();
+
+    for (let i = days - 1; i >= 0; i--) {
+        const date = new Date(now);
+
+        date.setDate(date.getDate() - i);
+
+        result[todayKey(date)] = 0;
+    }
+
+    tasks.forEach(task => {
+        if (!task.done ||
+            !Number.isFinite(task.completedAt) ||
+            task.completedAt > now.getTime()) return;
+
+        const date = todayKey(new Date(task.completedAt));
+
+        if (Object.hasOwn(result, date)) {
+            result[date]++;
+        }
+    });
+
+    return result;
   }
 
   function renderStatistics() {
