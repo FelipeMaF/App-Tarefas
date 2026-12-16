@@ -903,6 +903,37 @@
         <span id="statsRoutineProgress"></span>
     </div>
   </div>
+  <div class="progress-card">
+    <h2>Metas mensais</h2>
+
+    <p class="progress-text" id="statsMonthlyLabel"></p>
+
+    <p>Metas cadastradas:
+        <strong id="statsMonthlyTotal">0</strong>
+    </p>
+
+    <p>Metas atingidas:
+        <strong id="statsMonthlyAchieved">0</strong>
+    </p>
+
+    <p>Ocorrências planejadas:
+        <strong id="statsMonthlyGoals">0</strong>
+    </p>
+
+    <p>Ocorrências realizadas:
+        <strong id="statsMonthlyDone">0</strong>
+    </p>
+
+    <p>Progresso geral:
+        <strong id="statsMonthlyRate">Sem dados</strong>
+    </p>
+
+    <div class="progress">
+        <span id="statsMonthlyProgress"></span>
+    </div>
+
+    <div id="statsMonthlyList"></div>
+  </div>
   </section>
   
   <!-- ===== Aba Rotina ===== -->
@@ -1548,6 +1579,73 @@
     $("statsRate").textContent = stats.rate.toFixed(1) + "%";
 
     $("statsProgress").style.width = stats.rate + "%";
+    renderMonthlyRoutineStatistics();
+  }
+
+  function renderMonthlyRoutineStatistics() {
+    const stats = calculateMonthlyRoutineStatistics(state);
+
+    $("statsMonthlyLabel").textContent =
+        new Date().toLocaleDateString("pt-BR", {
+            month: "long",
+            year: "numeric"
+        });
+
+    $("statsMonthlyTotal").textContent = stats.total;
+    $("statsMonthlyAchieved").textContent = stats.achieved;
+    $("statsMonthlyGoals").textContent = stats.totalGoals;
+    $("statsMonthlyDone").textContent = stats.totalDone;
+
+    $("statsMonthlyRate").textContent = stats.rate === null
+        ? "Sem dados"
+        : stats.rate.toFixed(1) + "%";
+
+    $("statsMonthlyProgress").style.width =
+        (stats.rate ?? 0) + "%";
+
+    const list = $("statsMonthlyList");
+
+    list.replaceChildren();
+
+    if (!stats.items.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Nenhuma meta mensal cadastrada.";
+        list.appendChild(empty);
+        return;
+    }
+
+    stats.items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "progress-card";
+
+        const title = document.createElement("h3");
+        title.textContent = item.name;
+
+        const description = document.createElement("p");
+        description.className = "progress-text";
+        description.textContent =
+            `${item.done}/${item.goal} realizadas · ` +
+            `${item.rate.toFixed(1)}%`;
+
+        const progress = document.createElement("div");
+        progress.className = "progress";
+
+        const bar = document.createElement("span");
+        bar.style.width = item.rate + "%";
+
+        progress.appendChild(bar);
+
+        const status = document.createElement("p");
+        status.className = "progress-text";
+
+        status.textContent = item.achieved
+            ? "Meta atingida!"
+            : `Faltam ${item.remaining} ocorrências`;
+
+        card.append(title, description, progress, status);
+        list.appendChild(card);
+    });
   }
 
   function calculateRoutineStatistics(data, days = 7, now = new Date()) {
@@ -1608,6 +1706,60 @@
         : null;
 
     return result;
+  }
+
+  function calculateMonthlyRoutineStatistics(data, now = new Date()) {
+    const today = todayKey(now);
+    const month = today.slice(0, 7);
+
+    const routines = data.routines
+        .filter(r => r.freq === "timesMonth")
+        .filter(r => existedOn(r, parseKey(today)));
+
+    const items = routines.map(routine => {
+        const goal = routine.times || 1;
+
+        const done = Object.entries(data.completions)
+            .filter(([key, ids]) =>
+                key.startsWith(month + "-") &&
+                key <= today &&
+                existedOn(routine, parseKey(key)) &&
+                ids.includes(routine.id)
+            ).length;
+
+        return {
+            id: routine.id,
+            name: routine.text,
+            goal,
+            done,
+            remaining: Math.max(0, goal - done),
+            rate: Math.min(100, done / goal * 100),
+            achieved: done >= goal
+        };
+    });
+
+    const totalGoals = items.reduce(
+        (sum, item) => sum + item.goal, 0
+    );
+
+    const totalDone = items.reduce(
+        (sum, item) => sum + item.done, 0
+    );
+
+    const creditedDone = items.reduce(
+        (sum, item) => sum + Math.min(item.done, item.goal), 0
+    );
+
+    return {
+        total: items.length,
+        achieved: items.filter(item => item.achieved).length,
+        totalGoals,
+        totalDone,
+        rate: totalGoals > 0
+            ? creditedDone / totalGoals * 100
+            : null,
+        items
+    };
   }
 
   // ---------- Aba Tarefas ----------
