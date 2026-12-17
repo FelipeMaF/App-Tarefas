@@ -850,90 +850,133 @@
         </div>
     </div>
     <div class="progress-card">
-    <h2>Histórico de produtividade</h2>
+      <h2>Histórico de produtividade</h2>
 
-    <p>Concluídas hoje:
-        <strong id="statsToday">0</strong>
-    </p>
+      <p>Concluídas hoje:
+          <strong id="statsToday">0</strong>
+      </p>
 
-    <p>Últimos 7 dias:
-        <strong id="statsWeek">0</strong>
-    </p>
+      <p>Últimos 7 dias:
+          <strong id="statsWeek">0</strong>
+      </p>
 
-    <p>Últimos 30 dias:
-        <strong id="statsMonth">0</strong>
-    </p>
+      <p>Últimos 30 dias:
+          <strong id="statsMonth">0</strong>
+      </p>
 
-    <p>Tempo médio de conclusão (30 dias):
-        <strong id="statsAvgTime">Sem dados</strong>
-    </p>
-  </div>
-  <div class="progress-card">
-    <h2>Desempenho das rotinas</h2>
+      <p>Tempo médio de conclusão (30 dias):
+          <strong id="statsAvgTime">Sem dados</strong>
+      </p>
+    </div>
+    <div class="progress-card">
+      <h2>Desempenho das rotinas</h2>
 
-    <p class="progress-text">
-        Últimos 7 dias — rotinas com dias definidos
-    </p>
+      <p class="progress-text">
+          Últimos 7 dias — rotinas com dias definidos
+      </p>
 
-    <p>Previstas:
-        <strong id="statsRoutineTotal">0</strong>
-    </p>
+      <p>Previstas:
+          <strong id="statsRoutineTotal">0</strong>
+      </p>
 
-    <p>Concluídas:
-        <strong id="statsRoutineDone">0</strong>
-    </p>
+      <p>Concluídas:
+          <strong id="statsRoutineDone">0</strong>
+      </p>
 
-    <p>Não realizadas:
-        <strong id="statsRoutineMissed">0</strong>
-    </p>
+      <p>Não realizadas:
+          <strong id="statsRoutineMissed">0</strong>
+      </p>
 
-    <p>Justificadas:
-        <strong id="statsRoutineJustified">0</strong>
-    </p>
+      <p>Justificadas:
+          <strong id="statsRoutineJustified">0</strong>
+      </p>
 
-    <p>Pendentes hoje:
-        <strong id="statsRoutinePending">0</strong>
-    </p>
+      <p>Pendentes hoje:
+          <strong id="statsRoutinePending">0</strong>
+      </p>
 
-    <p>Taxa de cumprimento:
-        <strong id="statsRoutineRate">Sem dados</strong>
-    </p>
+      <p>Taxa de cumprimento:
+          <strong id="statsRoutineRate">Sem dados</strong>
+      </p>
 
     <div class="progress">
         <span id="statsRoutineProgress"></span>
     </div>
-  </div>
-  <div class="progress-card">
-    <h2>Metas mensais</h2>
+    </div>
+    <div class="progress-card">
+      <h2>Metas mensais</h2>
 
-    <p class="progress-text" id="statsMonthlyLabel"></p>
+      <p class="progress-text" id="statsMonthlyLabel"></p>
 
-    <p>Metas cadastradas:
-        <strong id="statsMonthlyTotal">0</strong>
-    </p>
+      <p>Metas cadastradas:
+          <strong id="statsMonthlyTotal">0</strong>
+      </p>
 
-    <p>Metas atingidas:
-        <strong id="statsMonthlyAchieved">0</strong>
-    </p>
+      <p>Metas atingidas:
+          <strong id="statsMonthlyAchieved">0</strong>
+      </p>
 
-    <p>Ocorrências planejadas:
-        <strong id="statsMonthlyGoals">0</strong>
-    </p>
+      <p>Ocorrências planejadas:
+          <strong id="statsMonthlyGoals">0</strong>
+      </p>
 
-    <p>Ocorrências realizadas:
-        <strong id="statsMonthlyDone">0</strong>
-    </p>
+      <p>Ocorrências realizadas:
+          <strong id="statsMonthlyDone">0</strong>
+      </p>
 
-    <p>Progresso geral:
-        <strong id="statsMonthlyRate">Sem dados</strong>
-    </p>
+      <p>Progresso geral:
+          <strong id="statsMonthlyRate">Sem dados</strong>
+      </p>
 
-    <div class="progress">
-        <span id="statsMonthlyProgress"></span>
+      <div class="progress">
+          <span id="statsMonthlyProgress"></span>
+      </div>
+
+      <div id="statsMonthlyList"></div>
+      </div>
+      <div class="progress-card">
+      <h2>Estatísticas de recompensas</h2>
+
+      <p>Saldo de moedas:
+          <strong id="statsCoinBalance">0</strong>
+      </p>
+
+      <p>Recompensas cadastradas:
+          <strong id="statsRewardTotal">0</strong>
+      </p>
+
+      <p>Tipos de recompensa disponíveis:
+          <strong id="statsRewardAvailable">0</strong>
+      </p>
+
+      <p>Total de itens em estoque:
+          <strong id="statsRewardStock">0</strong>
+      </p>
+
+      <p>Recompensas compráveis:
+          <strong id="statsRewardBuyable">0</strong>
+      </p>
     </div>
 
-    <div id="statsMonthlyList"></div>
-  </div>
+    <div class="progress-card">
+      <h2>Origem dos créditos registrados</h2>
+
+      <p>Tarefas:
+          <strong id="statsCoinsTasks">0</strong>
+      </p>
+
+      <p>Rotinas:
+          <strong id="statsCoinsRoutines">0</strong>
+      </p>
+
+      <p>Hábitos:
+          <strong id="statsCoinsHabits">0</strong>
+      </p>
+
+      <p>Total registrado:
+          <strong id="statsCoinsTotal">0</strong>
+      </p>
+    </div>
   </section>
   
   <!-- ===== Aba Rotina ===== -->
@@ -1580,6 +1623,7 @@
 
     $("statsProgress").style.width = stats.rate + "%";
     renderMonthlyRoutineStatistics();
+    renderRewardStatistics();
   }
 
   function renderMonthlyRoutineStatistics() {
@@ -1760,6 +1804,93 @@
             : null,
         items
     };
+  }
+
+  function calculateRewardStatistics(data) {
+    const coin = data.rewards.find(r => r.isCoin);
+
+    const balance = coin?.qty || 0;
+
+    const rewards = data.rewards.filter(r => !r.isCoin);
+
+    const totalRewards = rewards.length;
+
+    const availableRewards = rewards.filter(
+        r => r.qty > 0
+    ).length;
+
+    const totalStock = rewards.reduce(
+        (sum, r) => sum + (r.qty || 0), 0
+    );
+
+    const buyableRewards = rewards.filter(
+        r => r.buyable
+    ).length;
+
+    return {
+        balance,
+        totalRewards,
+        availableRewards,
+        totalStock,
+        buyableRewards
+    };
+  }
+
+  function calculateCoinSources(data) {
+    const coin = data.rewards.find(r => r.isCoin);
+
+    let tasks = 0;
+    let routines = 0;
+    let habits = 0;
+
+    if (coin) {
+        tasks = data.tasks
+            .filter(t =>
+                t.done &&
+                t.grantedRewardId === coin.id
+            )
+            .reduce(
+                (sum, t) => sum + (t.grantedQty || 0), 0
+            );
+    }
+
+    Object.entries(data.coinGrants || {})
+        .forEach(([key, amount]) => {
+            if (key.startsWith("r:")) {
+                routines += amount;
+            }
+
+            if (key.startsWith("h:")) {
+                habits += amount;
+            }
+        });
+
+    return {
+        tasks,
+        routines,
+        habits,
+        total: tasks + routines + habits
+    };
+  }
+  function renderRewardStatistics() {
+    const stats = calculateRewardStatistics(state);
+    const sources = calculateCoinSources(state);
+
+    $("statsCoinBalance").textContent = stats.balance;
+    $("statsRewardTotal").textContent = stats.totalRewards;
+
+    $("statsRewardAvailable").textContent =
+        stats.availableRewards;
+
+    $("statsRewardStock").textContent = stats.totalStock;
+
+    $("statsRewardBuyable").textContent =
+        stats.buyableRewards;
+
+    $("statsCoinsTasks").textContent = sources.tasks;
+    $("statsCoinsRoutines").textContent = sources.routines;
+    $("statsCoinsHabits").textContent = sources.habits;
+    $("statsCoinsTotal").textContent = sources.total;
   }
 
   // ---------- Aba Tarefas ----------
