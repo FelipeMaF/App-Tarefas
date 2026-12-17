@@ -1177,14 +1177,17 @@
 
   function normalizeData(data) {
     return {
-      ...data, // mantém campos como habits e habitLog
-      tasks: data.tasks || [],
-      routines: data.routines || [],
-      completions: data.completions || {},
-      justifications: data.justifications || {},
-      rewards: data.rewards || [],
-      habits: Array.isArray(data.habits) ? data.habits : [],
-      habitLog: data.habitLog && typeof data.habitLog === "object" ? data.habitLog : {}
+        ...data,
+        tasks: data.tasks || [],
+        routines: data.routines || [],
+        completions: data.completions || {},
+        justifications: data.justifications || {},
+        rewards: data.rewards || [],
+        habits: Array.isArray(data.habits) ? data.habits : [],
+        habitLog: data.habitLog && typeof data.habitLog === "object"
+            ? data.habitLog : {},
+        rewardTransactions: Array.isArray(data.rewardTransactions)
+            ? data.rewardTransactions : []
     };
   }
 
@@ -1200,7 +1203,7 @@
       try {
         oldTasks = JSON.parse(localStorage.getItem(OLD_KEY)) || [];
       } catch {}
-      return { tasks: Array.isArray(oldTasks) ? oldTasks : [], routines: [], completions: {}, justifications: {}, rewards: [], habits: [], habitLog: {} };
+      return { tasks: Array.isArray(oldTasks) ? oldTasks : [], routines: [], completions: {}, justifications: {}, rewards: [], habits: [], habitLog: {}, rewardTransactions: []};
     },
     save(state) {
       try {
@@ -2495,16 +2498,49 @@
   // para tirar o mesmo valor ao desmarcar (mesmo que o valor mude depois)
   function grantCoins(grantKey, amount) {
     if (!state.coinGrants) state.coinGrants = {};
+
     const coin = coinReward();
+
     if (!coin || !amount || state.coinGrants[grantKey]) return;
+
     coin.qty = (coin.qty || 0) + amount;
     state.coinGrants[grantKey] = amount;
+
+    recordRewardTransaction("earn", coin, amount, {
+        source: grantKey.startsWith("r:")
+            ? "routine"
+            : "habit",
+        sourceId: grantKey
+    });
   }
 
   function ungrantCoins(grantKey) {
-    if (!state.coinGrants || !state.coinGrants[grantKey]) return;
+    if (!state.coinGrants ||
+        !state.coinGrants[grantKey]) return;
+
     const coin = coinReward();
-    if (coin) coin.qty = Math.max(0, (coin.qty || 0) - state.coinGrants[grantKey]);
+
+    if (coin) {
+        const before = coin.qty || 0;
+
+        coin.qty = Math.max(
+            0,
+            before - state.coinGrants[grantKey]
+        );
+
+        recordRewardTransaction(
+            "reversal",
+            coin,
+            coin.qty - before,
+            {
+                source: grantKey.startsWith("r:")
+                    ? "routine"
+                    : "habit",
+                sourceId: grantKey
+            }
+        );
+    }
+
     delete state.coinGrants[grantKey];
   }
 
@@ -2562,30 +2598,83 @@
   // Remove do estoque o que a tarefa tinha concedido
   function ungrantTask(task) {
     if (task.grantedRewardId) {
-      const old = rewardById(task.grantedRewardId);
-      if (old) old.qty = Math.max(0, (old.qty || 0) - (task.grantedQty || 0));
+        const old = rewardById(task.grantedRewardId);
+
+        if (old) {
+            const before = old.qty || 0;
+
+            old.qty = Math.max(
+                0,
+                before - (task.grantedQty || 0)
+            );
+
+            recordRewardTransaction(
+                "reversal",
+                old,
+                old.qty - before,
+                {
+                    source: "task",
+                    sourceId: task.id
+                }
+            );
+        }
     }
+
     task.grantedRewardId = null;
     task.grantedQty = 0;
   }
 
   // Tarefa concluída com recompensa: adiciona ao estoque (uma vez só)
   function syncTaskReward(task) {
-    const want = task.done && task.hasReward && task.rewardId ? task.rewardId : null;
-    if (task.grantedRewardId && task.grantedRewardId !== want) ungrantTask(task);
+    const want = task.done &&
+        task.hasReward &&
+        task.rewardId
+            ? task.rewardId
+            : null;
+
+    if (task.grantedRewardId &&
+        task.grantedRewardId !== want) {
+        ungrantTask(task);
+    }
+
     if (want && !task.grantedRewardId) {
-      const rw = rewardById(want);
-      if (rw) {
-        const q = task.rewardQty || 1;
-        rw.qty = (rw.qty || 0) + q;
-        task.grantedRewardId = want;
-        task.grantedQty = q;
-      }
+        const rw = rewardById(want);
+
+        if (rw) {
+            const q = task.rewardQty || 1;
+
+            rw.qty = (rw.qty || 0) + q;
+
+            task.grantedRewardId = want;
+            task.grantedQty = q;
+
+            recordRewardTransaction("earn", rw, q, {
+                source: "task",
+                sourceId: task.id
+            });
+        }
     }
   }
 
-  function changeQty(rw, value) {
-    rw.qty = Math.max(0, parseInt(value, 10) || 0);
+  function changeQty(rw, value, type = "adjustment") {
+    const before = rw.qty || 0;
+
+    rw.qty = Math.max(
+        0,
+        parseInt(value, 10) || 0
+    );
+
+    recordRewardTransaction(
+        type,
+        rw,
+        rw.qty - before,
+        {
+            source: type === "redeem"
+                ? "store"
+                : "manual"
+        }
+    );
+
     persist();
     renderAll();
   }
@@ -2671,6 +2760,10 @@
     }
     coin.qty = (coin.qty || 0) - price;
     rw.qty = (rw.qty || 0) + 1;
+    recordRewardTransaction("purchase", rw, 1, {
+    source: "store",
+    coinDelta: -price
+    });
     sounds.check();
     persist();
     renderAll();
@@ -2722,7 +2815,15 @@
       return;
     }
     const qty = Math.max(0, parseInt($("rewardQtyInit").value, 10) || 0);
-    state.rewards.push({ id: newId(), text, icon: newRewardIcon, qty, ...newRewardBuy.get() });
+    const reward = {id: newId(), text, icon: newRewardIcon, qty, ...newRewardBuy.get() };
+
+state.rewards.push(reward);
+
+recordRewardTransaction(
+    "initial_stock",
+    reward,
+    qty
+);
     $("rewardDialog").close();
     persist();
     renderRewards();
@@ -2878,7 +2979,7 @@
             return;
           }
           sounds.uncheck();
-          changeQty(rw, qty - 1);
+          changeQty(rw, qty - 1, "redeem");
         });
         bottom.appendChild(redeem);
         col.appendChild(bottom);
@@ -2909,6 +3010,7 @@
         state.tasks.forEach(t => {
           if (t.rewardId === rw.id) { t.rewardId = null; t.hasReward = false; }
         });
+        recordRewardTransaction("delete_stock", rw, -(rw.qty || 0));
         state.rewards = state.rewards.filter(r => r.id !== rw.id);
         persist();
         offerUndo(snap, "Recompensa excluída.");
@@ -2939,6 +3041,39 @@
     state.rewards = applyOrder(state.rewards, ids);
     persist();
     renderRewards();
+  }
+
+  function recordRewardTransaction(
+    type,
+    reward,
+    delta,
+    {
+        source = "manual",
+        sourceId = null,
+        coinDelta = 0
+    } = {}
+) {
+    if (!Array.isArray(state.rewardTransactions)) {
+        state.rewardTransactions = [];
+    }
+
+    const coins = reward.isCoin ? delta : coinDelta;
+    const stock = reward.isCoin ? 0 : delta;
+
+    if (coins === 0 && stock === 0) return;
+
+    state.rewardTransactions.push({
+        id: newId(),
+        timestamp: Date.now(),
+        type,
+        source,
+        sourceId,
+        rewardId: reward.id,
+        rewardName: reward.text,
+        coinDelta: coins,
+        stockDelta: stock,
+        balanceAfter: coinReward()?.qty || 0
+    });
   }
 
   // ---------- Aba Rotina ----------
