@@ -735,6 +735,48 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+
+  .stats-task-chart {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    margin: 20px 0;
+  }
+
+  .stats-chart-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+  }
+
+  .stats-chart-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+  }
+
+  .stats-chart-track {
+      display: flex;
+      align-items: flex-end;
+      width: 100%;
+      max-width: 40px;
+      height: 120px;
+      border-radius: 6px;
+      background: var(--border);
+      overflow: hidden;
+  }
+
+  .stats-chart-bar {
+      width: 100%;
+      background: var(--accent);
+      border-radius: 6px;
+  }
+
+  .stats-chart-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+  }
 </style>
 </head>
 <body>
@@ -832,6 +874,16 @@
   </section>
 
   <!-- ===== Aba Estatísticas ===== -->
+  <div class="progress-card">
+    <h2>Produtividade diária</h2>
+
+    <p class="progress-text">Últimos 7 dias</p>
+
+    <div id="statsTaskChart"
+         class="stats-task-chart">
+    </div>
+  </div>
+
   <section id="viewStatistics" hidden>
     <div class="progress-card">
         <h2>Visão geral das tarefas</h2>
@@ -1712,6 +1764,46 @@
     return result;
   }
 
+  function renderTaskHistoryChart() {
+    const history = groupTasksByDay(state.tasks, 7);
+    const chart = $("statsTaskChart");
+
+    chart.replaceChildren();
+
+    const max = Math.max(1, ...Object.values(history));
+
+    Object.entries(history).forEach(([date, count]) => {
+        const column = document.createElement("div");
+        column.className = "stats-chart-column";
+
+        const value = document.createElement("span");
+        value.className = "stats-chart-value";
+        value.textContent = count;
+
+        const track = document.createElement("div");
+        track.className = "stats-chart-track";
+
+        const bar = document.createElement("div");
+        bar.className = "stats-chart-bar";
+        bar.style.height = (count / max * 100) + "%";
+
+        const label = document.createElement("span");
+        label.className = "stats-chart-label";
+
+        label.textContent = parseKey(date).toLocaleDateString(
+            "pt-BR",
+            {
+                day: "2-digit",
+                month: "2-digit"
+            }
+        );
+
+        track.appendChild(bar);
+        column.append(value, track, label);
+        chart.appendChild(column);
+    });
+  }
+
   function renderStatistics() {
     const stats = calculateTaskStatistics(state.tasks);
 
@@ -1752,6 +1844,7 @@
     renderRewardStatistics();
     renderRewardHistory();
     renderHabitStatistics();
+    renderTaskHistoryChart();
   }
 
   function renderHabitStatistics() {
