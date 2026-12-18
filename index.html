@@ -1603,32 +1603,6 @@
     if (name === "habits") renderHabits();
     if (name === "statistics") renderStatistics();
     showNotice("");
-
-    const today = calculateTaskHistory(state.tasks, 1);
-    const week = calculateTaskHistory(state.tasks, 7);
-    const month = calculateTaskHistory(state.tasks, 30);
-
-    $("statsToday").textContent = today.total;
-    $("statsWeek").textContent = week.total;
-    $("statsMonth").textContent = month.total;
-
-    $("statsAvgTime").textContent =
-    formatDuration(month.averageTime);
-
-    const routines = calculateRoutineStatistics(state, 7);
-
-    $("statsRoutineTotal").textContent = routines.total;
-    $("statsRoutineDone").textContent = routines.done;
-    $("statsRoutineMissed").textContent = routines.missed;
-    $("statsRoutineJustified").textContent = routines.justified;
-    $("statsRoutinePending").textContent = routines.pending;
-
-    $("statsRoutineRate").textContent = routines.rate === null
-      ? "Sem dados"
-      : routines.rate.toFixed(1) + "%";
-
-    $("statsRoutineProgress").style.width =
-      (routines.rate ?? 0) + "%";
   }
 
   function renderAll() {
@@ -1636,6 +1610,10 @@
     renderRewards();
     renderRoutine();
     renderHabits();
+
+    if (!$("viewStatistics").hidden) {
+        renderStatistics();
+    }
   }
 
   // ---------- Estatísticas ----------
@@ -1744,6 +1722,32 @@
     $("statsRate").textContent = stats.rate.toFixed(1) + "%";
 
     $("statsProgress").style.width = stats.rate + "%";
+    const today = calculateTaskHistory(state.tasks, 1);
+    const week = calculateTaskHistory(state.tasks, 7);
+    const month = calculateTaskHistory(state.tasks, 30);
+
+    $("statsToday").textContent = today.total;
+    $("statsWeek").textContent = week.total;
+    $("statsMonth").textContent = month.total;
+
+    $("statsAvgTime").textContent =
+    formatDuration(month.averageTime);
+
+    const routines = calculateRoutineStatistics(state, 7);
+
+    $("statsRoutineTotal").textContent = routines.total;
+    $("statsRoutineDone").textContent = routines.done;
+    $("statsRoutineMissed").textContent = routines.missed;
+    $("statsRoutineJustified").textContent = routines.justified;
+    $("statsRoutinePending").textContent = routines.pending;
+
+    $("statsRoutineRate").textContent = routines.rate === null
+      ? "Sem dados"
+      : routines.rate.toFixed(1) + "%";
+
+    $("statsRoutineProgress").style.width =
+      (routines.rate ?? 0) + "%";
+
     renderMonthlyRoutineStatistics();
     renderRewardStatistics();
     renderRewardHistory();
@@ -4611,7 +4615,7 @@ recordRewardTransaction(
     if (todayKey() === shownDay) {
       // Prazo com horário que acabou de passar: atualiza a lista de tarefas
       const k = overdueKey();
-      if (k !== shownOverdue) { shownOverdue = k; renderTasks(); }
+      if (k !== shownOverdue) {shownOverdue = k; renderTasks(); if (!$("viewStatistics").hidden) {renderStatistics();}}
       return;
     }
     shownDay = todayKey();
