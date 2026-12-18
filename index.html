@@ -977,6 +977,57 @@
           <strong id="statsCoinsTotal">0</strong>
       </p>
     </div>
+    <div class="progress-card">
+      <h2>Histórico de recompensas</h2>
+
+      <p class="progress-text">Últimos 30 dias</p>
+
+      <p>Moedas ganhas:
+          <strong id="statsHistoryEarned">0</strong>
+      </p>
+
+      <p>Moedas gastas:
+          <strong id="statsHistorySpent">0</strong>
+      </p>
+
+      <p>Moedas estornadas:
+          <strong id="statsHistoryReversed">0</strong>
+      </p>
+
+      <p>Ajustes manuais líquidos:
+          <strong id="statsHistoryAdjustments">0</strong>
+      </p>
+
+      <p>Resultado líquido:
+          <strong id="statsHistoryNet">0</strong>
+      </p>
+
+      <p>Compras realizadas:
+          <strong id="statsHistoryPurchases">0</strong>
+      </p>
+
+      <p>Recompensas resgatadas:
+          <strong id="statsHistoryRedeemed">0</strong>
+      </p>
+
+      <p>Média por compra:
+          <strong id="statsHistoryAvgPurchase">Sem dados</strong>
+      </p>
+
+      <p>Média diária de ganhos (dias com histórico conhecido):
+          <strong id="statsHistoryAvgDaily">Sem dados</strong>
+      </p>
+  </div>
+
+  <div class="progress-card">
+      <h2>Recompensas mais compradas</h2>
+      <div id="statsPurchaseRanking"></div>
+  </div>
+
+  <div class="progress-card">
+      <h2>Recompensas mais resgatadas</h2>
+      <div id="statsRedeemRanking"></div>
+  </div>
   </section>
   
   <!-- ===== Aba Rotina ===== -->
@@ -1627,6 +1678,7 @@
     $("statsProgress").style.width = stats.rate + "%";
     renderMonthlyRoutineStatistics();
     renderRewardStatistics();
+    renderRewardHistory();
   }
 
   function renderMonthlyRoutineStatistics() {
@@ -1875,6 +1927,202 @@
         total: tasks + routines + habits
     };
   }
+    function calculateRewardHistory(data, days = 30, now = new Date()) {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+
+    const transactions = (data.rewardTransactions || [])
+        .filter(t =>
+            Number.isFinite(t.timestamp) &&
+            t.timestamp >= start.getTime() &&
+            t.timestamp <= now.getTime()
+        );
+
+    const result = {
+        total: transactions.length,
+        earned: 0,
+        spent: 0,
+        reversed: 0,
+        adjustments: 0,
+        net: 0,
+        purchases: 0,
+        redeemed: 0,
+        averagePurchase: null,
+        sources: {
+            task: 0,
+            routine: 0,
+            habit: 0
+        }
+    };
+
+    transactions.forEach(t => {
+        result.net += t.coinDelta;
+
+        switch (t.type) {
+            case "earn":
+                result.earned += t.coinDelta;
+
+                if (Object.hasOwn(result.sources, t.source)) {
+                    result.sources[t.source] += t.coinDelta;
+                }
+                break;
+
+            case "purchase":
+                result.spent += -t.coinDelta;
+                result.purchases++;
+                break;
+
+            case "reversal":
+                result.reversed += -t.coinDelta;
+                break;
+
+            case "redeem":
+                result.redeemed += -t.stockDelta;
+                break;
+
+            case "adjustment":
+                result.adjustments += t.coinDelta;
+                break;
+        }
+    });
+
+    result.averagePurchase = result.purchases > 0
+        ? result.spent / result.purchases
+        : null;
+
+    return result;
+  }
+  function calculateRewardRanking(
+    data,
+    type = "redeem",
+    days = 30,
+    now = new Date()
+) {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+
+    const ranking = new Map();
+
+    const transactions = (data.rewardTransactions || [])
+        .filter(t =>
+            t.type === type &&
+            t.timestamp >= start.getTime() &&
+            t.timestamp <= now.getTime()
+        )
+        .sort((a, b) => a.timestamp - b.timestamp);
+
+    transactions.forEach(t => {
+        const item = ranking.get(t.rewardId) || {
+            id: t.rewardId,
+            name: t.rewardName,
+            quantity: 0
+        };
+
+        item.name = t.rewardName;
+        item.quantity += Math.abs(t.stockDelta);
+
+        ranking.set(t.rewardId, item);
+    });
+
+    return [...ranking.values()].sort(
+        (a, b) => b.quantity - a.quantity ||
+            a.name.localeCompare(b.name, "pt-BR")
+    );
+  }
+
+  function groupRewardTransactionsByDay(
+    data,
+    days = 7,
+    now = new Date()
+) {
+    const result = {};
+
+    for (let i = days - 1; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - i);
+
+        result[todayKey(date)] = {
+            earned: 0,
+            spent: 0,
+            reversed: 0,
+            adjustments: 0,
+            balance: null
+        };
+    }
+
+    const keys = Object.keys(result);
+
+    const transactions = (data.rewardTransactions || [])
+        .filter(t =>
+            Number.isFinite(t.timestamp) &&
+            t.timestamp <= now.getTime()
+        )
+        .sort((a, b) => a.timestamp - b.timestamp);
+
+    let previousBalance = null;
+
+    transactions.forEach(t => {
+        const key = todayKey(new Date(t.timestamp));
+
+        if (key < keys[0]) {
+            previousBalance = t.balanceAfter;
+            return;
+        }
+
+        if (!Object.hasOwn(result, key)) return;
+
+        const day = result[key];
+
+        if (t.type === "earn") {
+            day.earned += t.coinDelta;
+        }
+
+        if (t.type === "purchase") {
+            day.spent += -t.coinDelta;
+        }
+
+        if (t.type === "reversal") {
+            day.reversed += -t.coinDelta;
+        }
+
+        if (t.type === "adjustment") {
+            day.adjustments += t.coinDelta;
+        }
+
+        day.balance = t.balanceAfter;
+    });
+
+    keys.forEach(key => {
+        if (result[key].balance !== null) {
+            previousBalance = result[key].balance;
+        } else {
+            result[key].balance = previousBalance;
+        }
+    });
+
+    return result;
+  }
+    function calculateAverageDailyCoins(data, days = 30) {
+    const daily = Object.values(
+        groupRewardTransactionsByDay(data, days)
+    );
+
+    const observed = daily.filter(
+        day => day.balance !== null
+    );
+
+    if (!observed.length) return null;
+
+    const total = observed.reduce(
+        (sum, day) => sum + day.earned,
+        0
+    );
+
+    return total / observed.length;
+  }
+
   function renderRewardStatistics() {
     const stats = calculateRewardStatistics(state);
     const sources = calculateCoinSources(state);
@@ -3074,6 +3322,63 @@ recordRewardTransaction(
         stockDelta: stock,
         balanceAfter: coinReward()?.qty || 0
     });
+  }
+  function renderRewardRanking(containerId, ranking) {
+    const container = $(containerId);
+
+    container.replaceChildren();
+
+    if (!ranking.length) {
+        const empty = document.createElement("p");
+
+        empty.className = "empty";
+        empty.textContent = "Nenhum registro no período.";
+
+        container.appendChild(empty);
+        return;
+    }
+
+    ranking.slice(0, 5).forEach((item, index) => {
+        const row = document.createElement("p");
+
+        row.textContent =
+            `${index + 1}º — ${item.name}: ${item.quantity}`;
+
+        container.appendChild(row);
+    });
+  }
+  function renderRewardHistory() {
+    const stats = calculateRewardHistory(state, 30);
+
+    $("statsHistoryEarned").textContent = stats.earned;
+    $("statsHistorySpent").textContent = stats.spent;
+    $("statsHistoryReversed").textContent = stats.reversed;
+    $("statsHistoryAdjustments").textContent = stats.adjustments;
+    $("statsHistoryNet").textContent = stats.net;
+    $("statsHistoryPurchases").textContent = stats.purchases;
+    $("statsHistoryRedeemed").textContent = stats.redeemed;
+
+    $("statsHistoryAvgPurchase").textContent =
+        stats.averagePurchase === null
+            ? "Sem dados"
+            : stats.averagePurchase.toFixed(1);
+
+    const averageDaily = calculateAverageDailyCoins(state, 30);
+
+    $("statsHistoryAvgDaily").textContent =
+        averageDaily === null
+            ? "Sem dados"
+            : averageDaily.toFixed(1);
+
+    renderRewardRanking(
+        "statsPurchaseRanking",
+        calculateRewardRanking(state, "purchase", 30)
+    );
+
+    renderRewardRanking(
+        "statsRedeemRanking",
+        calculateRewardRanking(state, "redeem", 30)
+    );
   }
 
   // ---------- Aba Rotina ----------
