@@ -1017,17 +1017,85 @@
       <p>Média diária de ganhos (dias com histórico conhecido):
           <strong id="statsHistoryAvgDaily">Sem dados</strong>
       </p>
-  </div>
+    </div>
 
-  <div class="progress-card">
+    <div class="progress-card">
       <h2>Recompensas mais compradas</h2>
       <div id="statsPurchaseRanking"></div>
-  </div>
+    </div>
 
-  <div class="progress-card">
+    <div class="progress-card">
       <h2>Recompensas mais resgatadas</h2>
       <div id="statsRedeemRanking"></div>
+    </div>
+    <div class="progress-card">
+    <h2>Estatísticas de hábitos</h2>
+
+    <p>Hábitos cadastrados:
+        <strong id="statsHabitTotal">0</strong>
+    </p>
+
+    <p>Hábitos bons:
+        <strong id="statsHabitGood">0</strong>
+    </p>
+
+    <p>Hábitos a evitar:
+        <strong id="statsHabitBad">0</strong>
+    </p>
+
+    <p class="progress-text">
+        Últimos 7 dias — hábitos com dias definidos
+    </p>
+
+    <p>Cumpridos:
+        <strong id="statsHabitDone">0</strong>
+    </p>
+
+    <p>Não cumpridos:
+        <strong id="statsHabitMissed">0</strong>
+    </p>
+
+    <p>Pendentes hoje:
+        <strong id="statsHabitPending">0</strong>
+    </p>
+
+    <p>Taxa de cumprimento:
+        <strong id="statsHabitRate">Sem dados</strong>
+    </p>
+
+    <div class="progress">
+        <span id="statsHabitProgress"></span>
+    </div>
   </div>
+    <div class="progress-card">
+      <h2>Metas semanais de hábitos</h2>
+
+      <p>Metas cadastradas:
+          <strong id="statsHabitWeeklyTotal">0</strong>
+      </p>
+
+      <p>Metas atingidas:
+          <strong id="statsHabitWeeklyAchieved">0</strong>
+      </p>
+
+      <p>Ocorrências planejadas:
+          <strong id="statsHabitWeeklyGoals">0</strong>
+      </p>
+
+      <p>Ocorrências realizadas:
+          <strong id="statsHabitWeeklyDone">0</strong>
+      </p>
+
+      <p>Progresso geral:
+          <strong id="statsHabitWeeklyRate">Sem dados</strong>
+      </p>
+
+      <div class="progress">
+          <span id="statsHabitWeeklyProgress"></span>
+      </div>
+
+      <div id="statsHabitWeeklyList"></div>
+    </div>
   </section>
   
   <!-- ===== Aba Rotina ===== -->
@@ -1679,6 +1747,82 @@
     renderMonthlyRoutineStatistics();
     renderRewardStatistics();
     renderRewardHistory();
+    renderHabitStatistics();
+  }
+
+  function renderHabitStatistics() {
+    const stats = calculateHabitStatistics(state, 7);
+    const weekly = calculateWeeklyHabitStatistics(state);
+
+    $("statsHabitTotal").textContent = stats.total;
+    $("statsHabitGood").textContent = stats.good;
+    $("statsHabitBad").textContent = stats.bad;
+    $("statsHabitDone").textContent = stats.done;
+    $("statsHabitMissed").textContent = stats.missed;
+    $("statsHabitPending").textContent = stats.pending;
+
+    $("statsHabitRate").textContent =
+        stats.rate === null
+            ? "Sem dados"
+            : stats.rate.toFixed(1) + "%";
+
+    $("statsHabitProgress").style.width =
+        (stats.rate ?? 0) + "%";
+
+    $("statsHabitWeeklyTotal").textContent = weekly.total;
+    $("statsHabitWeeklyAchieved").textContent = weekly.achieved;
+    $("statsHabitWeeklyGoals").textContent = weekly.totalGoals;
+    $("statsHabitWeeklyDone").textContent = weekly.totalDone;
+
+    $("statsHabitWeeklyRate").textContent =
+        weekly.rate === null
+            ? "Sem dados"
+            : weekly.rate.toFixed(1) + "%";
+
+    $("statsHabitWeeklyProgress").style.width =
+        (weekly.rate ?? 0) + "%";
+
+    const list = $("statsHabitWeeklyList");
+    list.replaceChildren();
+
+    if (!weekly.items.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Nenhuma meta semanal cadastrada.";
+        list.appendChild(empty);
+        return;
+    }
+
+    weekly.items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "progress-card";
+
+        const title = document.createElement("h3");
+        title.textContent = item.name;
+
+        const description = document.createElement("p");
+        description.className = "progress-text";
+        description.textContent =
+            `${item.done}/${item.goal} dias · ${item.rate.toFixed(1)}%`;
+
+        const progress = document.createElement("div");
+        progress.className = "progress";
+
+        const bar = document.createElement("span");
+        bar.style.width = item.rate + "%";
+
+        progress.appendChild(bar);
+
+        const status = document.createElement("p");
+        status.className = "progress-text";
+
+        status.textContent = item.achieved
+            ? "Meta atingida!"
+            : `Faltam ${Math.max(0, item.goal - item.done)} dias`;
+
+        card.append(title, description, progress, status);
+        list.appendChild(card);
+    });
   }
 
   function renderMonthlyRoutineStatistics() {
@@ -1803,6 +1947,126 @@
     result.rate = evaluated > 0
         ? result.done / evaluated * 100
         : null;
+
+    return result;
+  }
+
+  function calculateHabitStatistics(data, days = 7, now = new Date()) {
+    const habits = data.habits || [];
+    const habitLog = data.habitLog || {};
+
+    const result = {
+        total: habits.length,
+        good: habits.filter(h => h.type === "good").length,
+        bad: habits.filter(h => h.type === "bad").length,
+        done: 0,
+        missed: 0,
+        pending: 0,
+        rate: null
+    };
+
+    const today = todayKey(now);
+
+    for (let i = days - 1; i >= 0; i--) {
+        const date = new Date(now);
+
+        date.setHours(0, 0, 0, 0);
+        date.setDate(date.getDate() - i);
+
+        const key = todayKey(date);
+
+        habits.forEach(habit => {
+            if (habit.goal) return;
+            if (!existedOn(habit, date)) return;
+            if (!appliesHabit(habit, date)) return;
+
+            const completed =
+                habitLog[key]?.[habit.id] === "done";
+
+            if (completed) {
+                result.done++;
+            } else if (key === today) {
+                result.pending++;
+            } else {
+                result.missed++;
+            }
+        });
+    }
+
+    const evaluated = result.done + result.missed;
+
+    result.rate = evaluated > 0
+        ? (result.done / evaluated) * 100
+        : null;
+
+    return result;
+  }
+
+  function calculateWeeklyHabitStatistics(data, now = new Date()) {
+    const result = {
+        total: 0,
+        achieved: 0,
+        totalGoals: 0,
+        totalDone: 0,
+        rate: null,
+        items: []
+    };
+
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+
+    const monday = new Date(today);
+
+    monday.setDate(
+        today.getDate() - ((today.getDay() + 6) % 7)
+    );
+
+    let cappedDone = 0;
+
+    (data.habits || [])
+        .filter(h => h.goal > 0)
+        .forEach(habit => {
+            if (!existedOn(habit, today)) return;
+
+            let done = 0;
+
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(monday);
+                date.setDate(monday.getDate() + i);
+
+                if (date > today) continue;
+                if (!existedOn(habit, date)) continue;
+
+                const key = todayKey(date);
+
+                if (data.habitLog?.[key]?.[habit.id] === "done") {
+                    done++;
+                }
+            }
+
+            result.total++;
+            result.totalGoals += habit.goal;
+            result.totalDone += done;
+
+            cappedDone += Math.min(done, habit.goal);
+
+            if (done >= habit.goal) {
+                result.achieved++;
+            }
+
+            result.items.push({
+                id: habit.id,
+                name: habit.text,
+                goal: habit.goal,
+                done,
+                achieved: done >= habit.goal,
+                rate: Math.min(done / habit.goal, 1) * 100
+            });
+        });
+
+    if (result.totalGoals > 0) {
+        result.rate = cappedDone / result.totalGoals * 100;
+    }
 
     return result;
   }
