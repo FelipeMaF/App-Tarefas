@@ -777,6 +777,71 @@
       font-size: 0.75rem;
       color: var(--muted);
   }
+  .stats-status-chart {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin: 20px 0;
+  }
+
+  .stats-donut {
+      width: 150px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--border);
+      display: grid;
+      place-items: center;
+  }
+
+  .stats-donut-center {
+      width: 70%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+  }
+
+  .stats-donut-center strong {
+      font-size: 1.7rem;
+      color: var(--text);
+  }
+
+  .stats-donut-center span {
+      font-size: 0.8rem;
+      color: var(--muted);
+  }
+
+  .stats-donut-legend p {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+  }
+
+  .stats-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+  }
+
+  .status-done {
+      background: var(--accent);
+  }
+
+  .status-pending {
+      background: var(--primary);
+  }
+
+  .status-overdue {
+      background: var(--danger);
+  }
 </style>
 </head>
 <body>
@@ -874,6 +939,38 @@
   </section>
 
   <!-- ===== Aba Estatísticas ===== -->
+   <div class="progress-card">
+    <h2>Distribuição das tarefas</h2>
+
+    <div class="stats-status-chart">
+        <div id="statsTaskDonut" class="stats-donut">
+            <div class="stats-donut-center">
+                <strong id="statsStatusTotal">0</strong>
+                <span>Tarefas</span>
+            </div>
+        </div>
+
+        <div class="stats-donut-legend">
+            <p>
+                <span class="stats-dot status-done"></span>
+                Concluídas:
+                <strong id="statsStatusDone">0</strong>
+            </p>
+
+            <p>
+                <span class="stats-dot status-pending"></span>
+                Pendentes no prazo:
+                <strong id="statsStatusPending">0</strong>
+            </p>
+
+            <p>
+                <span class="stats-dot status-overdue"></span>
+                Atrasadas:
+                <strong id="statsStatusOverdue">0</strong>
+            </p>
+        </div>
+    </div>
+  </div>
   <div class="progress-card">
     <h2>Produtividade diária</h2>
 
@@ -1804,6 +1901,36 @@
     });
   }
 
+  function renderTaskStatusChart(stats) {
+    const done = stats.done;
+    const pending = stats.pending - stats.overdue;
+    const overdue = stats.overdue;
+    const total = stats.total;
+
+    $("statsStatusTotal").textContent = total;
+    $("statsStatusDone").textContent = done;
+    $("statsStatusPending").textContent = pending;
+    $("statsStatusOverdue").textContent = overdue;
+
+    const chart = $("statsTaskDonut");
+
+    if (total === 0) {
+        chart.style.background = "var(--border)";
+        return;
+    }
+
+    const donePercent = done / total * 100;
+
+    const pendingPercent =
+        (done + pending) / total * 100;
+
+    chart.style.background = `conic-gradient(
+        var(--accent) 0% ${donePercent}%,
+        var(--primary) ${donePercent}% ${pendingPercent}%,
+        var(--danger) ${pendingPercent}% 100%
+    )`;
+  }
+
   function renderStatistics() {
     const stats = calculateTaskStatistics(state.tasks);
 
@@ -1845,6 +1972,7 @@
     renderRewardHistory();
     renderHabitStatistics();
     renderTaskHistoryChart();
+    renderTaskStatusChart(stats);
   }
 
   function renderHabitStatistics() {
