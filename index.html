@@ -869,6 +869,35 @@
       font-size: 0.8rem;
       color: var(--muted);
   }
+  .stats-coin-pair {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 3px;
+    width: 100%;
+  }
+
+  .stats-coin-series {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      max-width: 32px;
+  }
+
+  .stats-coin-series .stats-chart-value {
+      font-size: 0.7rem;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+  }
+
+  .stats-coin-series .stats-chart-track {
+      height: 120px;
+      background: transparent;
+      border-bottom: 1px solid var(--border);
+  }
 </style>
 </head>
 <body>
@@ -976,7 +1005,7 @@
     <div id="statsTaskChart"
          class="stats-task-chart">
     </div>
-  </div>
+    </div>
     <div class="progress-card">
     <h2>Distribuição das tarefas</h2>
 
@@ -1259,7 +1288,8 @@
     <div class="progress">
         <span id="statsHabitProgress"></span>
     </div>
-  </div>
+    </div>
+
     <div class="progress-card">
       <h2>Metas semanais de hábitos</h2>
 
@@ -1301,6 +1331,29 @@
 
       <h3>Hábitos</h3>
       <div id="statsHabitBreakdown"></div>
+    </div>
+    <div class="progress-card">
+    <h2>Movimentação de moedas</h2>
+
+    <p class="progress-text">
+        Últimos 7 dias — transações registradas
+    </p>
+
+    <div class="stats-breakdown-legend">
+        <div class="stats-breakdown-item">
+            <span class="stats-dot status-done"></span>
+            Ganhos
+        </div>
+
+        <div class="stats-breakdown-item">
+            <span class="stats-dot status-overdue"></span>
+            Gastos
+        </div>
+    </div>
+
+    <div id="statsCoinHistoryChart"
+         class="stats-task-chart">
+    </div>
     </div>
   </section>
   
@@ -2115,6 +2168,7 @@
     renderMonthlyRoutineStatistics();
     renderRewardStatistics();
     renderRewardHistory();
+    renderCoinHistoryChart();
     renderHabitStatistics();
     renderTaskHistoryChart();
     renderTaskStatusChart(stats);
@@ -4015,6 +4069,77 @@ recordRewardTransaction(
             `${index + 1}º — ${item.name}: ${item.quantity}`;
 
         container.appendChild(row);
+    });
+  }
+  function renderCoinHistoryChart() {
+    const history = groupRewardTransactionsByDay(state, 7);
+    const chart = $("statsCoinHistoryChart");
+
+    chart.replaceChildren();
+
+    const max = Math.max(
+        1,
+        ...Object.values(history).flatMap(day => [
+            day.earned,
+            day.spent
+        ])
+    );
+
+    Object.entries(history).forEach(([date, day]) => {
+        const column = document.createElement("div");
+        column.className = "stats-chart-column";
+
+        const pair = document.createElement("div");
+        pair.className = "stats-coin-pair";
+
+        const series = [
+            {
+                value: day.earned,
+                color: "var(--accent)",
+                name: "Ganhos"
+            },
+            {
+                value: day.spent,
+                color: "var(--danger)",
+                name: "Gastos"
+            }
+        ];
+
+        series.forEach(item => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "stats-coin-series";
+            wrapper.title = `${item.name}: ${item.value}`;
+
+            const value = document.createElement("span");
+            value.className = "stats-chart-value";
+            value.textContent = item.value;
+
+            const track = document.createElement("div");
+            track.className = "stats-chart-track";
+
+            const bar = document.createElement("div");
+            bar.className = "stats-chart-bar";
+            bar.style.height = (item.value / max * 100) + "%";
+            bar.style.background = item.color;
+
+            track.appendChild(bar);
+            wrapper.append(value, track);
+            pair.appendChild(wrapper);
+        });
+
+        const label = document.createElement("span");
+        label.className = "stats-chart-label";
+
+        label.textContent = parseKey(date).toLocaleDateString(
+            "pt-BR",
+            {
+                day: "2-digit",
+                month: "2-digit"
+            }
+        );
+
+        column.append(pair, label);
+        chart.appendChild(column);
     });
   }
   function renderRewardHistory() {
