@@ -1135,23 +1135,40 @@
     </div>
 
     <div class="progress-card">
-      <h2>Origem dos créditos registrados</h2>
+    <h2>Origem dos créditos registrados</h2>
 
-      <p>Tarefas:
-          <strong id="statsCoinsTasks">0</strong>
-      </p>
+    <p>Tarefas:
+        <strong id="statsCoinsTasks">0</strong>
+        <span id="statsCoinsTasksPercent"></span>
+    </p>
 
-      <p>Rotinas:
-          <strong id="statsCoinsRoutines">0</strong>
-      </p>
+    <div class="progress">
+        <span id="statsCoinsTasksBar"></span>
+    </div>
 
-      <p>Hábitos:
-          <strong id="statsCoinsHabits">0</strong>
-      </p>
+    <p>Rotinas:
+        <strong id="statsCoinsRoutines">0</strong>
+        <span id="statsCoinsRoutinesPercent"></span>
+    </p>
 
-      <p>Total registrado:
-          <strong id="statsCoinsTotal">0</strong>
-      </p>
+    <div class="progress">
+        <span id="statsCoinsRoutinesBar"
+              style="background: var(--primary)"></span>
+    </div>
+
+    <p>Hábitos:
+        <strong id="statsCoinsHabits">0</strong>
+        <span id="statsCoinsHabitsPercent"></span>
+    </p>
+
+    <div class="progress">
+        <span id="statsCoinsHabitsBar"
+              style="background: #f59e0b"></span>
+    </div>
+
+    <p>Total registrado:
+        <strong id="statsCoinsTotal">0</strong>
+    </p>
     </div>
     <div class="progress-card">
       <h2>Histórico de recompensas</h2>
@@ -2741,6 +2758,40 @@
     return total / observed.length;
   }
 
+  function renderCoinSourceChart(sources) {
+    const total = sources.total;
+
+    const items = [
+        {
+            value: sources.tasks,
+            bar: "statsCoinsTasksBar",
+            label: "statsCoinsTasksPercent"
+        },
+        {
+            value: sources.routines,
+            bar: "statsCoinsRoutinesBar",
+            label: "statsCoinsRoutinesPercent"
+        },
+        {
+            value: sources.habits,
+            bar: "statsCoinsHabitsBar",
+            label: "statsCoinsHabitsPercent"
+        }
+    ];
+
+    items.forEach(item => {
+        const percent = total > 0
+            ? item.value / total * 100
+            : 0;
+
+        $(item.bar).style.width = percent + "%";
+
+        $(item.label).textContent = total > 0
+            ? `(${percent.toFixed(1)}%)`
+            : "";
+    });
+  }
+
   function renderRewardStatistics() {
     const stats = calculateRewardStatistics(state);
     const sources = calculateCoinSources(state);
@@ -2760,6 +2811,7 @@
     $("statsCoinsRoutines").textContent = sources.routines;
     $("statsCoinsHabits").textContent = sources.habits;
     $("statsCoinsTotal").textContent = sources.total;
+    renderCoinSourceChart(sources);
   }
 
   // ---------- Aba Tarefas ----------
