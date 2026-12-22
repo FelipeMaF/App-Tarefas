@@ -1,6 +1,6 @@
 // Permite abrir o app sem internet. Busca a versão nova quando há conexão.
 const CACHE = "minhas-tarefas-v1";
-const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest",
+const ARQUIVOS = ["./", "./index.html", "./firebase.js", "./manifest.webmanifest",
   "./icones/icone-192.png", "./icones/icone-512.png",
   "./icones/icone-maskable-512.png", "./icones/apple-touch-icon.png"];
 

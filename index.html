@@ -764,9 +764,9 @@
     <img src="icones/icone-192.png" alt="">
     <div class="txt">
       <strong>Sincronizar com o Google</strong>
-      <span id="cloudBannerText">Toque em Conectar para salvar e buscar seus dados no Drive.</span>
+      <span id="cloudBannerText">Entre uma vez com o Google. Depois disso, o app fica conectado e sincroniza sozinho.</span>
     </div>
-    <button type="button" class="btn-primary" id="cloudBannerBtn">Conectar</button>
+    <button type="button" class="btn-primary" id="cloudBannerBtn">Entrar</button>
   </div>
 
   <nav class="tabs">
@@ -990,11 +990,10 @@
   </div>
   <div class="cloud-box">
     <h3>Conta Google</h3>
-    <p class="cloud-status" id="cloudStatus">Entre para guardar seus dados no Google Drive e usar em qualquer aparelho.</p>
+    <p class="cloud-status" id="cloudStatus">Entre uma vez para usar seus dados em qualquer aparelho.</p>
     <div class="cloud-actions">
       <button type="button" class="google-btn" id="cloudLogin"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com Google</button>
-      <button type="button" class="btn-primary" id="cloudSyncNow" hidden>Sincronizar agora</button>
-      <button type="button" class="justify-btn" id="cloudLogout" hidden>Sair</button>
+      <button type="button" class="justify-btn" id="cloudLogout" hidden>Desconectar</button>
     </div>
   </div>
   <div class="setting-row" id="updateRow" hidden>
@@ -1009,10 +1008,10 @@
 
 <dialog id="cloudChoice" class="settings">
   <h2 style="margin:0 0 8px;font-size:1.2rem">Qual versão usar?</h2>
-  <p style="margin:0 0 6px">Este aparelho e o Google Drive têm dados diferentes.</p>
+  <p style="margin:0 0 6px">Este aparelho e a sua conta Google têm dados diferentes.</p>
   <p class="cloud-status" id="cloudChoiceInfo"></p>
   <div class="cloud-actions" style="flex-direction:column">
-    <button type="button" class="btn-primary" id="cloudUseDrive">Usar os dados do Drive</button>
+    <button type="button" class="btn-primary" id="cloudUseDrive">Usar os dados da conta</button>
     <button type="button" class="justify-btn" id="cloudUseLocal">Usar os dados deste aparelho</button>
   </div>
   <p class="cloud-status" style="margin-top:10px">A outra versão fica guardada neste aparelho como cópia de segurança.</p>
@@ -3348,306 +3347,493 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNewDay(); });
   window.addEventListener("focus", checkNewDay);
 
-  // ---------- Login Google e dados no Drive ----------
-  // Os dados ficam num arquivo JSON na pasta oculta do app no Google Drive (appDataFolder).
-  // O localStorage continua como cópia offline; ao voltar a internet, sincroniza.
-  // Regra: a gravação mais recente vence, mas nunca troca dados por um Drive vazio.
-  const GOOGLE_CLIENT_ID = "226503494337-3boq3f17rlmhj77r6as8p4qjqk3nv8hp.apps.googleusercontent.com"; // cole aqui o Client ID do Google Cloud (termina em .apps.googleusercontent.com)
+  // ---------- Login Google e sincronização em tempo real (Firebase) ----------
+  // Os dados ficam em um documento por conta no Firestore: usuarios/{uid}.
+  // O localStorage continua como cópia offline. O login fica salvo até a pessoa clicar em Desconectar.
+  // Cada aparelho guarda a "base" (última versão igual nos dois lados) e, quando os dois lados mudam,
+  // junta as mudanças em vez de escolher um lado só.
+  const GOOGLE_CLIENT_ID = "226503494337-3boq3f17rlmhj77r6as8p4qjqk3nv8hp.apps.googleusercontent.com";
+  // Configuração pública do app no Firebase (não é senha; quem protege os dados são as regras do Firestore)
+  const FIREBASE_CONFIG = { apiKey: "", authDomain: "", projectId: "", appId: "" };
+
+  // Junta três versões: base (última em comum), local (este aparelho) e remote (nuvem)
+  const mergeData = (() => {
+    const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+    const canon = v => Array.isArray(v) ? v.map(canon)
+      : isObj(v) ? Object.keys(v).sort().reduce((o, k) => { if (v[k] !== undefined) o[k] = canon(v[k]); return o; }, {})
+      : v;
+    const equal = (a, b) => a === b || JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+    const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+    const hasIds = list => list.every(x => isObj(x) && x.id !== undefined);
+    const isPlain = list => list.every(x => x === null || typeof x !== "object");
+
+    // Mantém a ordem de quem reordenou; itens que só existem no outro lado entram depois do vizinho anterior
+    function mergeOrder(base, local, remote) {
+      const inAll = id => base.includes(id) && local.includes(id) && remote.includes(id);
+      const moved = local.filter(inAll).join("\n") !== base.filter(inAll).join("\n");
+      const [main, other] = moved ? [local, remote] : [remote, local];
+      const out = [...main];
+      other.forEach((id, i) => {
+        if (out.includes(id)) return;
+        let j = i - 1;
+        while (j >= 0 && !out.includes(other[j])) j--;
+        out.splice(j < 0 ? 0 : out.indexOf(other[j]) + 1, 0, id);
+      });
+      return out;
+    }
+
+    function merge3(base, local, remote, key) {
+      if (equal(local, base)) return clone(remote);
+      if (key === "qty" && typeof local === "number" && typeof remote === "number")
+        return Math.max(0, remote + local - (typeof base === "number" ? base : 0)); // soma o que cada lado ganhou ou gastou
+      if (equal(remote, base) || equal(local, remote)) return clone(local);
+      // Apagado de um lado e alterado do outro: fica o alterado
+      if (local === undefined) return clone(remote);
+      if (remote === undefined) return clone(local);
+      if (Array.isArray(local) && Array.isArray(remote)) {
+        const b = Array.isArray(base) ? base : [];
+        if (hasIds(local) && hasIds(remote) && hasIds(b)) {
+          const map = list => new Map(list.map(x => [x.id, x]));
+          const mb = map(b), ml = map(local), mr = map(remote);
+          return mergeOrder([...mb.keys()], [...ml.keys()], [...mr.keys()])
+            .map(id => merge3(mb.get(id), ml.get(id), mr.get(id)))
+            .filter(x => x !== undefined);
+        }
+        if (isPlain(local) && isPlain(remote)) {
+          return [...local.filter(x => remote.includes(x) || !b.includes(x)),
+            ...remote.filter(x => !local.includes(x) && !b.includes(x))];
+        }
+        return clone(local);
+      }
+      if (isObj(local) && isObj(remote)) {
+        const b = isObj(base) ? base : {}, out = {};
+        for (const k of new Set([...Object.keys(remote), ...Object.keys(local)])) {
+          const v = merge3(b[k], local[k], remote[k], k);
+          if (v !== undefined) out[k] = v;
+        }
+        return out;
+      }
+      return clone(local);
+    }
+
+    function merge(base, local, remote) {
+      const out = normalizeData(merge3(base, local, remote));
+      // A mesma marcação feita nos dois aparelhos só vale uma vez no estoque
+      const fix = (id, n) => { const r = out.rewards.find(x => x.id === id); if (r) r.qty = Math.max(0, (r.qty || 0) + n); };
+      const twice = (b, l, r, id) => { if (!b && l && r) fix(id, -Math.min(l, r)); else if (b && !l && !r) fix(id, b); };
+      const coin = out.rewards.find(r => r.isCoin);
+      const gb = base.coinGrants || {}, gl = local.coinGrants || {}, gr = remote.coinGrants || {};
+      if (coin) for (const k of new Set([...Object.keys(gb), ...Object.keys(gl), ...Object.keys(gr)])) twice(gb[k], gl[k], gr[k], coin.id);
+      const find = (d, id) => (d.tasks || []).find(t => t.id === id) || {};
+      out.tasks.forEach(t => {
+        const b = find(base, t.id), l = find(local, t.id), r = find(remote, t.id);
+        const id = b.grantedRewardId || (l.grantedRewardId === r.grantedRewardId && l.grantedRewardId);
+        if (id) twice(b.grantedRewardId && b.grantedQty, l.grantedRewardId && l.grantedQty, r.grantedRewardId && r.grantedQty, id);
+      });
+      return out;
+    }
+    return { merge, equal, clone };
+  })();
+
   window.cloudSync = (() => {
     const SCOPES = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email";
-    const FILE_NAME = "minhas-tarefas.json";
-    const META_KEY = "minhas-tarefas-nuvem";
-    const TOKEN_KEY = "minhas-tarefas-token";
+    const ACCOUNT_KEY = "minhas-tarefas-conta";       // { uid, email }: conta ligada neste aparelho
+    const BASE_KEY = "minhas-tarefas-base";           // { uid, rev, data, sent }: última versão igual à da nuvem
+    const DRIVE_KEY = "minhas-tarefas-do-drive";      // dados da versão antiga (Drive), só até a primeira ligação
+    const OLD_META_KEY = "minhas-tarefas-nuvem";      // controle da versão antiga (Drive)
+    const OLD_TOKEN_KEY = "minhas-tarefas-token";
     const BACKUP_KEY = "minhas-tarefas-antes-nuvem";
-    const DRIVE = "https://www.googleapis.com/drive/v3/files";
-    const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+    const EMPTY = normalizeData({});
+    const { merge, equal, clone } = mergeData;
 
     const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
     const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    const remove = k => { try { localStorage.removeItem(k); } catch {} };
 
-    // email: conta ligada; localUpdatedAt: última mudança neste aparelho;
-    // remoteVersion: versão do arquivo no Drive já sincronizada (número dado pelo próprio Drive,
-    // não depende do relógio de cada aparelho); clockOffset: diferença entre o relógio do
-    // aparelho e o do Google, usada só quando os dois lados mudaram; dirty: há mudança local não enviada
-    let meta = Object.assign({ email: "", fileId: "", localUpdatedAt: 0, remoteVersion: "", clockOffset: 0, dirty: false }, readJSON(META_KEY, {}));
-    const saveMeta = () => writeJSON(META_KEY, meta);
-    let token = readJSON(TOKEN_KEY, null);
+    const configured = !!FIREBASE_CONFIG.apiKey;
+    let account = readJSON(ACCOUNT_KEY, null);
+    let base = readJSON(BASE_KEY, null);
+    let fb = null, auth = null, db = null, user = null, authReady = false;
+    let remote = null;       // versão da nuvem recebida e ainda não aplicada: { rev, data, acks }
+    let unsubscribe = null;
+    let busy = false, again = false, loggingIn = false;
+    let pushTimer = null, applyTimer = null, listenTimer = null, retryDelay = 0, hiddenAt = 0;
     let status = { text: "", error: false };
-    let busy = false, again = false, timer = null, lastSync = 0;
-    let tokenClient = null, pendingToken = null;
 
-    const linked = () => !!meta.email;
-    const tokenOk = () => token && token.access_token && token.expiresAt > Date.now() + 60000;
+    const saveBase = () => { if (base) writeJSON(BASE_KEY, base); };
+    const ready = () => !!user && !!base && base.uid === user.uid;
+    const dirty = () => ready() && !equal(state, base.data);
+    const oldMeta = () => readJSON(OLD_META_KEY, {});
 
     function hasData(d) {
       if (!d) return false;
       if ((d.tasks || []).length || (d.routines || []).length || (d.habits || []).length) return true;
       return (d.rewards || []).some(r => !r.isCoin || (r.qty || 0) > 0);
     }
-    const fmtTime = t => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
     function setStatus(text, error = false) { status = { text, error }; render(); }
 
-    function render() {
-      const on = linked();
-      $("cloudLogin").hidden = on;
-      $("cloudSyncNow").hidden = !on;
-      $("cloudLogout").hidden = !on;
-      const st = $("cloudStatus");
-      if (!GOOGLE_CLIENT_ID) {
-        st.textContent = "O login com Google ainda não foi configurado (falta o Client ID).";
-        st.classList.add("erro");
-      } else if (!on) {
-        st.textContent = status.error ? status.text : "Entre para guardar seus dados no Google Drive e usar em qualquer aparelho.";
-        st.classList.toggle("erro", status.error);
-      } else {
-        st.textContent = "Conectado como " + meta.email + ". " + (status.text || "");
-        st.classList.toggle("erro", status.error);
-      }
-      const needReconnect = on && !tokenOk() && navigator.onLine;
-      $("cloudBanner").hidden = !needReconnect;
-      if (needReconnect) $("cloudBannerText").textContent = meta.dirty
-        ? "Há mudanças ainda não salvas no Drive. Toque em Conectar para enviar."
-        : "Toque em Conectar para buscar e salvar seus dados no Drive.";
+    function showProgress() {
+      if (!ready()) return;
+      if (!navigator.onLine) setStatus("Sem internet: as mudanças ficam aqui e vão sozinhas quando voltar.");
+      else setStatus(dirty() || busy ? "Salvando..." : "Tudo sincronizado.");
     }
 
-    function loadGis() {
-      if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    function render() {
+      const on = !!account && (!authReady || !!user);
+      $("cloudLogin").hidden = on || !configured;
+      $("cloudLogin").disabled = loggingIn;
+      $("cloudBannerBtn").disabled = loggingIn;
+      $("cloudLogout").hidden = !on;
+      const st = $("cloudStatus");
+      st.textContent = !configured ? "O login com Google ainda não foi configurado."
+        : on ? "Conectado como " + account.email + ". " + status.text
+        : status.text || "Entre uma vez para usar seus dados em qualquer aparelho. As mudanças aparecem em todos na hora.";
+      st.classList.toggle("erro", !configured || status.error);
+      // Só aparece para quem já usava a conta e ainda não entrou nesta versão
+      const wasLinked = !!account || !!oldMeta().email;
+      $("cloudBanner").hidden = !(configured && authReady && !user && wasLinked && navigator.onLine);
+      $("cloudBannerText").textContent = status.error ? status.text
+        : "Entre uma vez com o Google. Depois disso, o app fica conectado e sincroniza sozinho.";
+    }
+
+    function loadScript(src, isReady, message) {
+      if (isReady()) return Promise.resolve();
       return new Promise((resolve, reject) => {
         const s = document.createElement("script");
-        s.src = "https://accounts.google.com/gsi/client";
-        s.async = true;
+        s.src = src;
         s.onload = () => resolve();
-        s.onerror = () => { s.remove(); reject(new Error("Não foi possível carregar o login do Google. Verifique a internet.")); };
+        s.onerror = () => { s.remove(); reject(new Error(message)); };
         document.head.appendChild(s);
       });
     }
+    const loadGis = () => loadScript("https://accounts.google.com/gsi/client",
+      () => window.google && google.accounts && google.accounts.oauth2,
+      "Não foi possível carregar o login do Google. Verifique a internet.");
 
+    // ---------- Login ----------
     // Abre a janelinha do Google (precisa ser chamado a partir de um toque do usuário)
-    async function requestToken(firstTime) {
-      if (!GOOGLE_CLIENT_ID) throw new Error("Falta configurar o Client ID do Google.");
+    async function requestToken(hint) {
       await loadGis();
-      if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
+      const resp = await new Promise((resolve, reject) => {
+        google.accounts.oauth2.initTokenClient({
           client_id: GOOGLE_CLIENT_ID,
           scope: SCOPES,
-          callback: resp => {
-            const p = pendingToken; pendingToken = null;
-            if (!p) return;
-            if (resp.error) return p.reject(new Error("Login cancelado ou recusado."));
-            if (!google.accounts.oauth2.hasGrantedAllScopes(resp, "https://www.googleapis.com/auth/drive.appdata"))
-              return p.reject(new Error("Para salvar no Drive, marque a permissão do Google Drive ao entrar."));
-            p.resolve(resp);
-          },
-          error_callback: err => {
-            const p = pendingToken; pendingToken = null;
-            if (p) p.reject(new Error(err && err.type === "popup_failed_to_open"
-              ? "O navegador bloqueou a janela do Google. Permita pop-ups para este site."
-              : "Login cancelado."));
-          }
-        });
-      }
-      const resp = await new Promise((resolve, reject) => {
-        pendingToken = { resolve, reject };
-        tokenClient.requestAccessToken({ prompt: firstTime ? "select_account" : "", login_hint: meta.email || undefined });
+          callback: r => r.error ? reject(new Error("Login cancelado ou recusado.")) : resolve(r),
+          error_callback: err => reject(new Error(err && err.type === "popup_failed_to_open"
+            ? "O navegador bloqueou a janela do Google. Permita pop-ups para este site."
+            : "Login cancelado."))
+        }).requestAccessToken({ prompt: hint ? "" : "select_account", login_hint: hint || undefined });
       });
-      token = { access_token: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 };
-      writeJSON(TOKEN_KEY, token);
-      return token;
+      return resp;
     }
 
-    async function api(url, opts = {}) {
-      const r = await fetch(url, { cache: "no-store", ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token.access_token } });
-      if (r.status === 401 || r.status === 403 && /auth|scope|permission/i.test(await r.clone().text())) {
-        token = null;
-        try { localStorage.removeItem(TOKEN_KEY); } catch {}
-        const e = new Error("auth"); e.auth = true; throw e;
+    // Busca os dados que a versão antiga guardava no Google Drive (só leitura; o arquivo continua lá)
+    async function fetchOldDrive(resp) {
+      if (!google.accounts.oauth2.hasGrantedAllScopes(resp, "https://www.googleapis.com/auth/drive.appdata")) {
+        if (oldMeta().email) throw new Error("Para trazer seus dados atuais, marque a permissão do Google Drive ao entrar.");
+        return null;
       }
-      if (!r.ok) { const e = new Error("Drive respondeu " + r.status); e.status = r.status; throw e; }
-      return r;
+      const get = async url => {
+        const r = await fetch(url, { cache: "no-store", headers: { Authorization: "Bearer " + resp.access_token } });
+        if (!r.ok) throw new Error("Não foi possível ler seus dados do Google Drive (" + r.status + "). Tente de novo.");
+        return r.json();
+      };
+      const url = "https://www.googleapis.com/drive/v3/files";
+      const q = encodeURIComponent("name='minhas-tarefas.json' and trashed=false");
+      const file = ((await get(url + "?spaces=appDataFolder&fields=files(id,version)&orderBy=modifiedTime desc&q=" + q)).files || [])[0];
+      if (!file) return null;
+      const j = await get(url + "/" + file.id + "?alt=media");
+      return { version: String(file.version || ""), data: j && j.data ? j.data : j };
     }
 
-    async function findFile() {
-      const q = encodeURIComponent("name='" + FILE_NAME + "' and trashed=false");
-      const r = await api(DRIVE + "?spaces=appDataFolder&fields=files(id,modifiedTime,version)&orderBy=modifiedTime desc&q=" + q);
-      const files = (await r.json()).files || [];
-      return files[0] || null;
-    }
-
-    async function download(id) {
-      const r = await api(DRIVE + "/" + id + "?alt=media");
-      const j = await r.json();
-      return j && j.data ? j : { updatedAt: 0, data: j };
-    }
-
-    async function upload() {
-      const stamp = meta.localUpdatedAt || Date.now();
-      const body = JSON.stringify({ app: "minhas-tarefas", version: 1, updatedAt: stamp, data: state });
-      let r = null;
-      if (meta.fileId) {
-        try {
-          r = await api(UPLOAD + "/" + meta.fileId + "?uploadType=media&fields=id,version,modifiedTime", {
-            method: "PATCH", headers: { "Content-Type": "application/json" }, body
-          });
-        } catch (e) { if (e.status !== 404) throw e; meta.fileId = ""; }
+    async function login() {
+      if (loggingIn || !configured) return;
+      loggingIn = true;
+      setStatus("");
+      try {
+        await loadFirebase();
+        const resp = await requestToken((account && account.email) || oldMeta().email || "");
+        const old = await fetchOldDrive(resp);
+        if (old) writeJSON(DRIVE_KEY, old); else remove(DRIVE_KEY);
+        await fb.signInWithCredential(auth, fb.GoogleAuthProvider.credential(null, resp.access_token));
+        // Pede ao navegador para não apagar os dados e o login do app por falta de espaço
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      } catch (e) {
+        const net = e instanceof TypeError || e.code === "auth/network-request-failed";
+        setStatus(net ? "Sem internet no momento. Tente de novo." : e.code ? "Não foi possível entrar (" + e.code + ")." : e.message, true);
+      } finally {
+        loggingIn = false;
+        render();
       }
-      if (!r) {
-        const boundary = "tarefas" + Math.random().toString(36).slice(2);
-        const multipart = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
-          JSON.stringify({ name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" }) +
-          "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n--" + boundary + "--";
-        r = await api(UPLOAD + "?uploadType=multipart&fields=id,version,modifiedTime", {
-          method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart
-        });
-      }
-      const info = await r.json();
-      meta.fileId = info.id || meta.fileId;
-      meta.remoteVersion = String(info.version || "");
-      if (info.modifiedTime) meta.clockOffset = Date.parse(info.modifiedTime) - Date.now();
-      if (meta.localUpdatedAt === stamp || !meta.localUpdatedAt) { meta.dirty = false; meta.localUpdatedAt = stamp; }
-      saveMeta();
     }
 
-    function editing() {
-      return [...document.querySelectorAll("dialog[open]")].some(d => d.id !== "settings" && d.id !== "cloudChoice");
+    async function logout() {
+      stop();
+      account = null;
+      remove(ACCOUNT_KEY);
+      remove(OLD_META_KEY);
+      status = { text: "", error: false };
+      if (auth) await fb.signOut(auth).catch(() => {});
+      user = null;
+      render();
     }
 
-    function applyRemote(remote, file) {
+    async function loadFirebase() {
+      if (auth) return;
+      await loadScript("firebase.js", () => window.FB, "Não foi possível carregar a sincronização. Verifique a internet.");
+      if (auth) return;
+      fb = window.FB;
+      const app = fb.initializeApp(FIREBASE_CONFIG);
+      db = fb.getFirestore(app);
+      auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
+      fb.onAuthStateChanged(auth, u => {
+        authReady = true;
+        if (user && u && user.uid === u.uid) return;
+        stop();
+        user = u;
+        if (u) {
+          account = { uid: u.uid, email: u.email || "conta Google" };
+          writeJSON(ACCOUNT_KEY, account);
+          remove(OLD_TOKEN_KEY);
+          connect();
+        } else {
+          loadGis().catch(() => {}); // já deixa pronto, para a janela abrir direto no toque
+          render();
+        }
+      });
+    }
+
+    // ---------- Leitura e gravação ----------
+    const ref = () => fb.doc(db, "usuarios", user.uid);
+
+    // O documento aceita até 1 MB; acima de um certo tamanho, vai compactado
+    const pipe = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream));
+    async function encode(data) {
+      const json = JSON.stringify(data);
+      if (json.length < 300000 || !window.CompressionStream) return { json, gz: null };
+      return { json: null, gz: fb.Bytes.fromUint8Array(new Uint8Array(await pipe(json, new CompressionStream("gzip")).arrayBuffer())) };
+    }
+    async function decode(snap) {
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      const json = d.json || await pipe(d.gz.toUint8Array(), new DecompressionStream("gzip")).text();
+      return { rev: d.rev || 0, acks: d.acks || [], data: normalizeData(JSON.parse(json)) };
+    }
+
+    function stop() {
+      if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+      [pushTimer, applyTimer, listenTimer].forEach(clearTimeout);
+      remote = null;
+      again = false;
+      retryDelay = 0;
+    }
+
+    function setState(next) {
       try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(KEY) || ""); } catch {}
       hideUndo();
-      state = normalizeData(remote.data);
+      state = next;
       ensureCoinReward();
-      store.save(state); // não marca como mudança local
-      meta.remoteVersion = String(file.version || "");
-      meta.localUpdatedAt = Date.now();
-      meta.dirty = false;
-      saveMeta();
+      store.save(state);
       renderAll();
     }
 
-    function askChoice(remote) {
+    function askChoice(data) {
       const info = d => (d.tasks || []).length + " tarefas, " + (d.routines || []).length + " rotinas, " + (d.habits || []).length + " hábitos";
-      $("cloudChoiceInfo").textContent = "Drive: " + info(remote.data) + (remote.updatedAt ? " (salvo em " + new Date(remote.updatedAt).toLocaleString("pt-BR") + ")" : "") +
-        ". Este aparelho: " + info(state) + ".";
+      $("cloudChoiceInfo").textContent = "Conta Google: " + info(data) + ". Este aparelho: " + info(state) + ".";
       return new Promise(resolve => {
         const dlg = $("cloudChoice");
         const done = v => { dlg.close(); resolve(v); };
-        $("cloudUseDrive").onclick = () => done("drive");
+        $("cloudUseDrive").onclick = () => done("cloud");
         $("cloudUseLocal").onclick = () => done("local");
         dlg.oncancel = e => e.preventDefault();
         dlg.showModal();
       });
     }
 
-    async function runSync(firstLink) {
-      if (!navigator.onLine) { setStatus(meta.dirty ? "Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar." : "Sem internet no momento."); return; }
+    // Primeira vez desta conta neste aparelho: decide de onde vêm os dados
+    async function firstLink(who) {
+      const snap = await fb.getDocFromServer(ref());
+      const cloud = await decode(snap);
+      const old = readJSON(DRIVE_KEY, null);
+      const source = cloud ? cloud.data : old ? normalizeData(old.data || {}) : null;
+      if (user !== who) return;
+      if (source && hasData(source) && !equal(source, state)) {
+        const m = oldMeta();
+        const inSync = m.email === who.email && !m.dirty;                                  // aparelho sem nada pendente
+        const newer = !cloud && m.email === who.email && m.dirty && m.remoteVersion === old.version; // só o aparelho mudou
+        const pick = !hasData(state) || inSync ? "cloud" : newer ? "local" : await askChoice(source);
+        if (user !== who) return;
+        if (pick === "cloud") setState(clone(source));
+        else try { localStorage.setItem(BACKUP_KEY, JSON.stringify(source)); } catch {}
+      }
+      base = { uid: who.uid, rev: cloud ? cloud.rev : 0, data: cloud ? cloud.data : EMPTY, sent: [] };
+      saveBase();
+      remove(DRIVE_KEY);
+      remove(OLD_META_KEY);
+    }
+
+    async function connect() {
+      const who = user;
       setStatus("Sincronizando...");
-      const file = await findFile();
-      if (!file) {
-        meta.fileId = "";
-        await upload(); // Drive vazio: envia o que há no aparelho
-      } else {
-        meta.fileId = file.id;
-        const remote = await download(file.id);
-        const remoteVersion = String(file.version || "");
-        const same = JSON.stringify(normalizeData(remote.data || {})) === JSON.stringify(state);
-        if (same) {
-          meta.remoteVersion = remoteVersion; meta.dirty = false; saveMeta();
-        } else if (!hasData(remote.data)) {
-          if (hasData(state)) await upload(); else applyRemote(remote, file);
-        } else if (firstLink) {
-          if (!hasData(state)) applyRemote(remote, file);
-          else if (await askChoice(remote) === "drive") applyRemote(remote, file);
-          else { meta.localUpdatedAt = Date.now(); meta.dirty = true; await upload(); }
-        } else {
-          // Mudou no Drive se a versão do arquivo não é a última que este aparelho viu
-          const remoteChanged = remoteVersion !== meta.remoteVersion;
-          if (meta.dirty && remoteChanged) {
-            // Os dois lados mudaram: vence o mais recente, comparando no relógio do Google
-            const localAt = meta.localUpdatedAt + (meta.clockOffset || 0);
-            if (localAt >= Date.parse(file.modifiedTime || 0)) await upload(); else applyRemote(remote, file);
-          } else if (meta.dirty) await upload();
-          else if (remoteChanged) { if (editing()) { again = true; } else applyRemote(remote, file); }
-        }
+      try {
+        if (!base || base.uid !== who.uid) await firstLink(who);
+        if (user !== who) return;
+        listen();
+        showProgress();
+        if (dirty()) schedulePush(0);
+      } catch (e) {
+        if (user !== who) return;
+        fail(e);
+        clearTimeout(listenTimer);
+        listenTimer = setTimeout(connect, nextDelay());
       }
-      lastSync = Date.now();
-      setStatus("Sincronizado às " + fmtTime(lastSync) + ".");
     }
 
-    async function sync(opts = {}) {
-      if (!linked() && !opts.firstLink) return;
+    function listen() {
+      if (unsubscribe) unsubscribe();
+      const who = user;
+      unsubscribe = fb.onSnapshot(ref(), { includeMetadataChanges: true }, async snap => {
+        if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+        try {
+          const got = await decode(snap);
+          if (user !== who) return;
+          retryDelay = 0;
+          if (got) receive(got);
+          showProgress();
+          if (dirty()) schedulePush(0);
+        } catch (e) { fail(e); }
+      }, e => {
+        // O Firestore encerra a escuta em caso de erro: tenta de novo mais tarde
+        unsubscribe = null;
+        fail(e);
+        clearTimeout(listenTimer);
+        listenTimer = setTimeout(() => { if (user === who) listen(); }, nextDelay());
+      });
+    }
+
+    const nextDelay = () => (retryDelay = Math.min(60000, retryDelay * 2 || 3000));
+
+    function fail(e) {
+      if (!navigator.onLine || e.code === "unavailable" || e instanceof TypeError) return showProgress();
+      const why = e.code === "permission-denied" ? "o Firebase recusou o acesso, confira as regras do Firestore"
+        : e.code === "resource-exhausted" ? "o limite gratuito de hoje acabou, volta amanhã"
+        : e.code || e.message;
+      setStatus("Ainda não sincronizou (" + why + "). Vou tentar de novo sozinho.", true);
+    }
+
+    // Não troca a tela enquanto a pessoa digita, arrasta ou ainda pode desfazer
+    function editing() {
+      if ([...document.querySelectorAll("dialog[open]")].some(d => d.id !== "settings")) return true;
+      if (document.body.classList.contains("is-dragging") || !$("undoToast").hidden) return true;
+      const el = document.activeElement;
+      return !document.hidden && !!el && !el.closest("dialog") &&
+        el.matches("textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=button])");
+    }
+
+    function receive(got) {
+      if (got.rev <= Math.max(base.rev, remote ? remote.rev : 0)) return; // já conhecida, ou chegou atrasada
+      remote = got;
+      apply();
+    }
+
+    // Se a nuvem já tem um envio nosso cuja confirmação se perdeu, ele passa a ser a base
+    const commonBase = acks => {
+      const s = [...base.sent].reverse().find(x => acks.includes(x.id));
+      return s ? s.data : base.data;
+    };
+
+    function apply() {
+      clearTimeout(applyTimer);
+      if (!remote || !ready() || busy) return;
+      if (editing()) { applyTimer = setTimeout(apply, 700); return; }
+      const next = merge(commonBase(remote.acks), clone(state), remote.data);
+      base = { uid: user.uid, rev: remote.rev, data: remote.data, sent: [] };
+      remote = null;
+      if (!equal(next, state)) setState(next);
+      saveBase();
+      showProgress();
+      if (dirty()) schedulePush(300);
+    }
+
+    async function push() {
+      clearTimeout(pushTimer);
+      if (!ready()) return;
       if (busy) { again = true; return; }
-      if (!tokenOk()) {
-        if (!opts.interactive) { setStatus(meta.dirty ? "Mudanças aguardando para ir ao Drive." : ""); return; }
-        try { await requestToken(false); } catch (e) { setStatus(e.message, true); return; }
-      }
+      if (!dirty()) return showProgress();
+      if (!navigator.onLine) return showProgress();
+      const who = user;
       busy = true;
+      showProgress();
+      let done = null, error = null;
       try {
-        await runSync(!!opts.firstLink);
-      } catch (e) {
-        if (e.auth) setStatus("A conexão com o Google expirou. Toque em Conectar.", true);
-        else if (!navigator.onLine || e instanceof TypeError) setStatus("Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar.");
-        else setStatus("Não foi possível sincronizar (" + e.message + "). Tente de novo.", true);
-      } finally {
-        busy = false;
-        render();
-        if (again) { again = false; clearTimeout(timer); timer = setTimeout(() => sync(), 3000); }
+        done = await fb.runTransaction(db, async tx => {
+          const cloud = await decode(await tx.get(ref()));
+          const local = clone(state);
+          const from = cloud ? commonBase(cloud.acks) : null;
+          const data = cloud ? merge(from, local, cloud.data) : local;
+          const id = newId();
+          const out = { rev: (cloud ? cloud.rev : 0) + 1, acks: [...(cloud ? cloud.acks : []), id].slice(-30), data };
+          const body = await encode(data);
+          base.sent = [...base.sent, { id, data: local }].slice(-3);
+          saveBase(); // guardado antes de enviar: o celular pode fechar o app no meio
+          tx.set(ref(), { ...body, rev: out.rev, acks: out.acks, updatedAt: Date.now() });
+          return out;
+        });
+      } catch (e) { error = e; }
+      busy = false;
+      if (user !== who) return;
+      if (done) {
+        retryDelay = 0;
+        if (done.rev > base.rev && (!remote || done.rev > remote.rev)) remote = done;
       }
+      apply();
+      if (error) { fail(error); schedulePush(nextDelay()); }
+      else { showProgress(); if (again) schedulePush(300); }
+      again = false;
     }
 
-    async function login() {
-      setStatus("");
-      try {
-        await requestToken(true);
-        const r = await api("https://www.googleapis.com/oauth2/v3/userinfo");
-        const info = await r.json();
-        const sameAccount = meta.email && meta.email === info.email;
-        if (!sameAccount) { meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteVersion: "", clockOffset: 0, dirty: true }; }
-        meta.email = info.email || "conta Google";
-        saveMeta();
-        await sync({ firstLink: !sameAccount });
-      } catch (e) {
-        if (!meta.email) { token = null; try { localStorage.removeItem(TOKEN_KEY); } catch {} }
-        setStatus(e.auth ? "Não foi possível entrar. Tente de novo." : e.message, true);
-      }
+    function schedulePush(ms) {
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(push, ms);
     }
 
-    function logout() {
-      if (token && window.google && google.accounts && google.accounts.oauth2) {
-        try { google.accounts.oauth2.revoke(token.access_token, () => {}); } catch {}
-      }
-      token = null;
-      meta = { email: "", fileId: "", localUpdatedAt: meta.localUpdatedAt, remoteVersion: "", clockOffset: 0, dirty: false };
-      try { localStorage.removeItem(TOKEN_KEY); } catch {}
-      saveMeta();
-      setStatus("");
-    }
-
+    // Chamado a cada mudança salva no aparelho
     function changed() {
-      meta.localUpdatedAt = Date.now();
-      meta.dirty = true;
-      saveMeta();
-      if (!linked()) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => sync(), 3000); // grava no Drive alguns segundos depois da última alteração
+      if (!ready()) return;
+      saveBase();
+      showProgress();
+      schedulePush(400);
+    }
+
+    // Depois de o aparelho dormir ou ficar sem internet, refaz a conexão na hora
+    async function wake() {
+      if (!db || !user) return;
+      retryDelay = 0;
+      try { await fb.disableNetwork(db); } catch {}
+      try { await fb.enableNetwork(db); } catch {}
+      if (!unsubscribe && ready()) { clearTimeout(listenTimer); listen(); }
+      if (dirty()) schedulePush(0);
+      showProgress();
     }
 
     function start() {
       $("cloudLogin").addEventListener("click", login);
-      $("cloudSyncNow").addEventListener("click", () => sync({ interactive: true }));
-      $("cloudBannerBtn").addEventListener("click", () => sync({ interactive: true }));
+      $("cloudBannerBtn").addEventListener("click", login);
       $("cloudLogout").addEventListener("click", logout);
-      window.addEventListener("online", () => sync());
-      window.addEventListener("offline", () => { setStatus(meta.dirty ? "Sem internet: as mudanças ficam aqui e vão para o Drive quando voltar." : "Sem internet no momento."); });
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) { if (meta.dirty) { clearTimeout(timer); sync(); } }
-        else if (Date.now() - lastSync > 5000) sync();
-      });
       render();
-      sync();
+      if (!configured) return;
+      const boot = () => loadFirebase().catch(() => {});
+      window.addEventListener("online", () => { if (auth) { render(); wake(); } else boot(); });
+      window.addEventListener("offline", () => { render(); showProgress(); });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { hiddenAt = Date.now(); if (dirty()) push(); }
+        else if (Date.now() - hiddenAt > 10000) wake();
+      });
+      boot();
     }
 
-    return { start, changed, sync, render };
+    return { start, changed };
   })();
 
 
@@ -3665,7 +3851,7 @@
 
   // ---------- Versão e atualização ----------
   // Ao publicar uma mudança, aumente APP_VERSION (ano.mês.dia.número do dia).
-  const APP_VERSION = "2026.12.03.1";
+  const APP_VERSION = "2026.12.22.1";
   (() => {
     $("appVersion").textContent = "Versão " + APP_VERSION;
     if (!location.protocol.startsWith("http")) return;
