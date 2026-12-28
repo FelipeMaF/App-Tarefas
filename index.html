@@ -898,6 +898,62 @@
       background: transparent;
       border-bottom: 1px solid var(--border);
   }
+  .stats-task-chart.stats-chart-scroll {
+    grid-template-columns:
+        repeat(var(--stats-days, 7), minmax(48px, 1fr));
+
+    overflow-x: auto;
+    padding-bottom: 12px;
+  }
+  #viewStatistics > .progress-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    min-width: 0;
+  }
+
+  #viewStatistics .progress-card > h2 {
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+  }
+
+  #viewStatistics .progress-card > p {
+      margin: 10px 0;
+  }
+
+  #viewStatistics .stats-donut-center {
+      background: var(--surface);
+  }
+
+  #viewStatistics #statsPeriod {
+      width: 100%;
+      margin-top: 8px;
+  }
+
+  #statsMonthlyList > .progress-card,
+  #statsHabitWeeklyList > .progress-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+  }
+
+  @media (max-width: 420px) {
+      #viewStatistics > .progress-card {
+          padding: 12px;
+      }
+
+      #viewStatistics .stats-task-chart {
+          gap: 4px;
+      }
+
+      #viewStatistics .stats-chart-label {
+          font-size: 0.68rem;
+      }
+  }
 </style>
 </head>
 <body>
@@ -998,9 +1054,20 @@
   <!-- ===== Aba Estatísticas ===== -->
   <section id="viewStatistics" hidden>
     <div class="progress-card">
+      <label for="statsPeriod" class="progress-text">
+          Período de análise
+      </label>
+
+      <select id="statsPeriod" class="field">
+          <option value="7">Últimos 7 dias</option>
+          <option value="15">Últimos 15 dias</option>
+          <option value="30">Últimos 30 dias</option>
+      </select>
+    </div>
+    <div class="progress-card">
     <h2>Produtividade diária</h2>
 
-    <p class="progress-text">Últimos 7 dias</p>
+    <p class="progress-text" id="statsTaskChartPeriod">Últimos 7 dias</p>
 
     <div id="statsTaskChart"
          class="stats-task-chart">
@@ -1077,7 +1144,7 @@
       <h2>Desempenho das rotinas</h2>
 
       <p class="progress-text">
-          Últimos 7 dias — rotinas com dias definidos
+        Últimos <span class="stats-period-days">7</span> dias — rotinas com dias definidos
       </p>
 
       <p>Previstas:
@@ -1202,7 +1269,9 @@
     <div class="progress-card">
       <h2>Histórico de recompensas</h2>
 
-      <p class="progress-text">Últimos 30 dias</p>
+      <p class="progress-text">
+        Últimos <span class="stats-period-days">7</span> dias
+      </p>
 
       <p>Moedas ganhas:
           <strong id="statsHistoryEarned">0</strong>
@@ -1243,6 +1312,9 @@
 
     <div class="progress-card">
       <h2>Recompensas mais compradas</h2>
+      <p class="progress-text">
+          Últimos <span class="stats-period-days">7</span> dias
+      </p>
       <div id="statsPurchaseRanking"></div>
     </div>
 
@@ -1266,7 +1338,7 @@
     </p>
 
     <p class="progress-text">
-        Últimos 7 dias — hábitos com dias definidos
+      Últimos <span class="stats-period-days">7</span> dias — hábitos com dias definidos
     </p>
 
     <p>Cumpridos:
@@ -1320,10 +1392,10 @@
       <div id="statsHabitWeeklyList"></div>
     </div>
     <div class="progress-card">
-      <h2>Desempenho semanal</h2>
+      <h2>Desempenho de rotinas e hábitos</h2>
 
       <p class="progress-text">
-          Últimos 7 dias — ocorrências com dias definidos
+          Últimos <span class="stats-period-days">7</span> dias — ocorrências com dias definidos
       </p>
 
       <h3>Rotinas</h3>
@@ -1335,9 +1407,7 @@
     <div class="progress-card">
     <h2>Movimentação de moedas</h2>
 
-    <p class="progress-text">
-        Últimos 7 dias — transações registradas
-    </p>
+    <p class="progress-text" id="statsCoinChartPeriod">Últimos 7 dias — transações registradas</p>
 
     <div class="stats-breakdown-legend">
         <div class="stats-breakdown-item">
@@ -1971,8 +2041,20 @@
   }
 
   function renderTaskHistoryChart() {
-    const history = groupTasksByDay(state.tasks, 7);
+    const days = getStatisticsPeriod();
+
+    const history = groupTasksByDay(state.tasks, days);
     const chart = $("statsTaskChart");
+
+    $("statsTaskChartPeriod").textContent =
+        `Últimos ${days} dias`;
+
+    chart.style.setProperty("--stats-days", days);
+
+    chart.classList.toggle(
+        "stats-chart-scroll",
+        days > 7
+    );
 
     chart.replaceChildren();
 
@@ -2117,16 +2199,27 @@
   }
 
   function renderPerformanceCharts() {
+    const days = getStatisticsPeriod();
+
     renderOccurrenceBreakdown(
         "statsRoutineBreakdown",
-        calculateRoutineStatistics(state, 7)
+        calculateRoutineStatistics(state, days)
     );
 
     renderOccurrenceBreakdown(
         "statsHabitBreakdown",
-        calculateHabitStatistics(state, 7)
+        calculateHabitStatistics(state, days)
     );
   }
+
+  function getStatisticsPeriod() {
+    const days = Number($("statsPeriod").value);
+
+    return [7, 15, 30].includes(days) ? days : 7;
+  }
+  $("statsPeriod").addEventListener("change", () => {
+    renderStatistics();
+  });
 
   function renderStatistics() {
     const stats = calculateTaskStatistics(state.tasks);
@@ -2149,7 +2242,10 @@
     $("statsAvgTime").textContent =
     formatDuration(month.averageTime);
 
-    const routines = calculateRoutineStatistics(state, 7);
+    const routines = calculateRoutineStatistics(
+    state,
+    getStatisticsPeriod()
+    );
 
     $("statsRoutineTotal").textContent = routines.total;
     $("statsRoutineDone").textContent = routines.done;
@@ -2172,10 +2268,18 @@
     renderTaskHistoryChart();
     renderTaskStatusChart(stats);
     renderPerformanceCharts();
+
+    document.querySelectorAll(".stats-period-days")
+    .forEach(element => {
+        element.textContent = getStatisticsPeriod();
+    });
   }
 
   function renderHabitStatistics() {
-    const stats = calculateHabitStatistics(state, 7);
+    const stats = calculateHabitStatistics(
+    state,
+    getStatisticsPeriod()
+    );
     const weekly = calculateWeeklyHabitStatistics(state);
 
     $("statsHabitTotal").textContent = stats.total;
@@ -4071,9 +4175,20 @@ recordRewardTransaction(
     });
   }
   function renderCoinHistoryChart() {
-    const history = groupRewardTransactionsByDay(state, 7);
+    const days = getStatisticsPeriod();
+
+    const history = groupRewardTransactionsByDay(state, days);
     const chart = $("statsCoinHistoryChart");
 
+    $("statsCoinChartPeriod").textContent =
+        `Últimos ${days} dias — transações registradas`;
+
+    chart.style.setProperty("--stats-days", days);
+
+    chart.classList.toggle(
+        "stats-chart-scroll",
+        days > 7
+    );
     chart.replaceChildren();
 
     const max = Math.max(
@@ -4142,7 +4257,8 @@ recordRewardTransaction(
     });
   }
   function renderRewardHistory() {
-    const stats = calculateRewardHistory(state, 30);
+    const days = getStatisticsPeriod();
+    const stats = calculateRewardHistory(state, days);
 
     $("statsHistoryEarned").textContent = stats.earned;
     $("statsHistorySpent").textContent = stats.spent;
@@ -4157,7 +4273,7 @@ recordRewardTransaction(
             ? "Sem dados"
             : stats.averagePurchase.toFixed(1);
 
-    const averageDaily = calculateAverageDailyCoins(state, 30);
+    const averageDaily = calculateAverageDailyCoins(state, days);
 
     $("statsHistoryAvgDaily").textContent =
         averageDaily === null
@@ -4165,13 +4281,13 @@ recordRewardTransaction(
             : averageDaily.toFixed(1);
 
     renderRewardRanking(
-        "statsPurchaseRanking",
-        calculateRewardRanking(state, "purchase", 30)
+    "statsPurchaseRanking",
+    calculateRewardRanking(state, "purchase", days)
     );
 
     renderRewardRanking(
-        "statsRedeemRanking",
-        calculateRewardRanking(state, "redeem", 30)
+    "statsRedeemRanking",
+    calculateRewardRanking(state, "redeem", days)
     );
   }
 
