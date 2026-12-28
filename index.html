@@ -905,6 +905,55 @@
     overflow-x: auto;
     padding-bottom: 12px;
   }
+  #viewStatistics > .progress-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    min-width: 0;
+  }
+
+  #viewStatistics .progress-card > h2 {
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+  }
+
+  #viewStatistics .progress-card > p {
+      margin: 10px 0;
+  }
+
+  #viewStatistics .stats-donut-center {
+      background: var(--surface);
+  }
+
+  #viewStatistics #statsPeriod {
+      width: 100%;
+      margin-top: 8px;
+  }
+
+  #statsMonthlyList > .progress-card,
+  #statsHabitWeeklyList > .progress-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+  }
+
+  @media (max-width: 420px) {
+      #viewStatistics > .progress-card {
+          padding: 12px;
+      }
+
+      #viewStatistics .stats-task-chart {
+          gap: 4px;
+      }
+
+      #viewStatistics .stats-chart-label {
+          font-size: 0.68rem;
+      }
+  }
 </style>
 </head>
 <body>
